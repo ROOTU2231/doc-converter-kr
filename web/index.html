@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>문서 변환기 — 한글·워드·PPT ↔ PDF</title>
+<title>문서 변환기 — 한글·워드·PPT ↔ PDF, 한글 → 워드</title>
 <meta name="description" content="한글(HWP)·워드·파워포인트 파일을 PDF로, PDF를 한글·워드·파워포인트로 바꿔요. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 변환합니다.">
 <!-- 워드·PPT 변환 엔진이 SharedArrayBuffer 를 쓰려면 필요 (처음 한 번 페이지가 새로 고쳐질 수 있어요) -->
 <script src="coi-serviceworker.js"></script>
@@ -54,10 +54,10 @@
 <body>
 <main>
   <h1>문서 변환기</h1>
-  <p class="sub">한글·워드·파워포인트 ↔ PDF. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 바꿔요.</p>
+  <p class="sub">한글·워드·파워포인트 ↔ PDF, 한글 → 워드. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 바꿔요.</p>
 
   <ul class="formats">
-    <li>한글 → PDF</li><li>워드 → PDF</li><li>파워포인트 → PDF</li><li>엑셀 → PDF</li>
+    <li>한글 → PDF</li><li>한글 → 워드</li><li>워드 → PDF</li><li>파워포인트 → PDF</li><li>엑셀 → PDF</li>
     <li>PDF → 한글</li><li>PDF → 워드</li><li>PDF → 파워포인트</li>
   </ul>
 
@@ -65,7 +65,7 @@
     <input id="pick" type="file" multiple hidden
            accept=".hwp,.hwpx,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.rtf">
     <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
-    <span>한글·워드·PPT·엑셀은 PDF로, PDF는 원하는 형식을 골라서 바꿔요</span>
+    <span>한글·PDF는 원하는 형식을 골라서, 워드·PPT·엑셀은 PDF로 바꿔요</span>
   </label>
 
   <ul id="list"></ul>
@@ -75,6 +75,7 @@
     <table class="support">
       <tr><th>바꾸기</th><th>결과</th></tr>
       <tr><td>한글(hwp, hwpx) → PDF</td><td>모양 그대로. 쪽이 그림으로 들어가서 글자 검색은 안 돼요.</td></tr>
+      <tr><td>한글(hwp, hwpx) → 워드(docx)</td><td>문단·글자 모양·표·그림을 옮겨 고칠 수 있는 문서로. 머리말·꼬리말·각주와 복잡한 글상자는 빠지거나 달라질 수 있어요.</td></tr>
       <tr><td>워드·PPT·엑셀 → PDF</td><td>글자 그대로 들어가서 검색·복사가 돼요. <b>PC의 Chrome·Edge·Firefox</b>에서만 돼요. 처음 한 번 약 80MB를 받아요.</td></tr>
       <tr><td>PDF → 한글(hwp, hwpx)</td><td>고칠 수 있는 한글 문서로. "모양 그대로"는 원본 배치를, "편집하기 쉽게"는 문단으로 흐르게 만들어요.</td></tr>
       <tr><td>PDF → 워드(docx)</td><td>문단·표·그림을 옮겨 고칠 수 있는 문서로. 복잡한 배치는 달라질 수 있어요.</td></tr>

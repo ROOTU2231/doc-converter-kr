@@ -15,7 +15,7 @@ import uuid
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -45,8 +45,14 @@ def safe_stem(filename: str) -> str:
     return stem[:150] or "document"
 
 
-async def convert_to_pdf(src: Path, outdir: Path) -> Path:
-    """LibreOffice 로 src 를 PDF 로 변환하고 결과 경로를 돌려준다.
+OUTPUTS = {
+    "pdf": ("pdf", "application/pdf"),
+    "docx": ("docx:MS Word 2007 XML", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+}
+
+
+async def convert_file(src: Path, outdir: Path, fmt: str = "pdf") -> Path:
+    """LibreOffice 로 src 를 fmt(pdf/docx) 로 변환하고 결과 경로를 돌려준다.
 
     요청마다 별도의 LibreOffice 사용자 프로필을 써서 동시 변환이 서로 막히지 않게 한다.
     """
@@ -58,7 +64,7 @@ async def convert_to_pdf(src: Path, outdir: Path) -> Path:
         "--norestore",
         "--nolockcheck",
         "--convert-to",
-        "pdf",
+        OUTPUTS[fmt][0],
         "--outdir",
         str(outdir),
         str(src),
@@ -73,7 +79,7 @@ async def convert_to_pdf(src: Path, outdir: Path) -> Path:
         await proc.wait()
         raise HTTPException(504, "변환 시간이 너무 오래 걸려 중단했어요.")
 
-    pdf = outdir / (src.stem + ".pdf")
+    pdf = outdir / (src.stem + "." + fmt)
     if proc.returncode != 0 or not pdf.exists() or pdf.stat().st_size == 0:
         detail = err.decode(errors="ignore").strip()[-500:]
         raise HTTPException(422, f"변환에 실패했어요. 파일이 손상됐거나 지원하지 않는 형식일 수 있어요. {detail}")
@@ -86,8 +92,11 @@ async def health() -> dict:
 
 
 @app.post("/api/convert")
-async def convert(file: UploadFile = File(...)) -> Response:
+async def convert(file: UploadFile = File(...), to: str = Form("pdf")) -> Response:
+    """파일 변환. to=pdf(기본) 또는 to=docx(워드)"""
     name = file.filename or "document.hwp"
+    if to not in OUTPUTS:
+        raise HTTPException(400, "to 는 pdf 또는 docx 만 가능해요.")
     ext = Path(name).suffix.lower()
     if ext not in ALLOWED_EXT:
         raise HTTPException(415, "한글·워드·PPT·엑셀 파일만 변환할 수 있어요.")
@@ -108,12 +117,12 @@ async def convert(file: UploadFile = File(...)) -> Response:
             raise HTTPException(400, "빈 파일이에요.")
 
         async with _slots:
-            pdf = await convert_to_pdf(src, workdir)
+            pdf = await convert_file(src, workdir, to)
 
-        download = safe_stem(name) + ".pdf"
+        download = safe_stem(name) + "." + to
         return FileResponse(
             pdf,
-            media_type="application/pdf",
+            media_type=OUTPUTS[to][1],
             headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(download)}"},
             background=cleanup,
         )

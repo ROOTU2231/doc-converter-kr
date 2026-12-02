@@ -104,10 +104,25 @@ with sync_playwright() as p:
     page.wait_for_function("window.crossOriginIsolated === true", timeout=60_000)
     check(True, "cross-origin isolated (coi-serviceworker 동작)")
 
-    # ---- PDF 로 바꾸기
-    to_pdf = ["한글샘플.docx", "한글샘플.doc", "발표샘플.pptx", "발표샘플.ppt", "2010-01-06.hwp"]
+    # ---- 오피스 → PDF (자동)
+    to_pdf = ["한글샘플.docx", "한글샘플.doc", "발표샘플.pptx", "발표샘플.ppt"]
     page.set_input_files("#pick", [str(samples / n) for n in to_pdf])
     page.wait_for_function(f"document.querySelectorAll('.row.ok, .row.err').length >= {len(to_pdf)}")
+
+    def click_and_wait(file_name, label):
+        row = page.locator(".row", has_text=file_name)
+        n_before = row.locator(".links a").count()
+        row.get_by_role("button", name=label).click()
+        page.wait_for_function(
+            "([f, n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.querySelector('.name').textContent === f);"
+            " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", arg=[file_name, n_before])
+
+    # ---- 한글 → PDF / 워드 (형식 선택)
+    hwp_files = ["2010-01-06.hwp", "복학원서.hwpx"]
+    page.set_input_files("#pick", [str(samples / n) for n in hwp_files])
+    for n in hwp_files:
+        for label in ["PDF", "워드 (DOCX)"]:
+            click_and_wait(n, label)
 
     # ---- PDF 에서 바꾸기
     page.set_input_files("#pick", [str(samples / "업무계획.pdf")])
@@ -211,6 +226,14 @@ with sync_playwright() as p:
                     ok_magic = magic == b"\xd0\xcf\x11\xe0" if kind == ".hwp" else magic == b"PK\x03\x04"
                     check(n > 0 and ok_magic, f"{name} → {kind[1:].upper()} 다시 열기 {n}쪽 ({f.name})")
                     emit(f"{src.stem}-to-{kind[1:]}-{f.name.split('__')[1]}", [pdf_png(src), img], ["원본 PDF", f"→ {kind[1:].upper()} 다시 열기"])
+                elif kind == ".docx" and src.suffix.lower() in (".hwp", ".hwpx"):
+                    import docx
+                    d = docx.Document(str(f))
+                    text = " ".join(pp.text for pp in d.paragraphs) + " ".join(c.text for t in d.tables for r in t.rows for c in r.cells)
+                    check(len(text.strip()) > 30, f"{name} → DOCX 문단 {len(d.paragraphs)}개, 표 {len(d.tables)}개, 글자 {len(text)}자")
+                    ref_pdf = next((x for x in files if x.suffix.lower() == ".pdf"), None)
+                    emit(f"{src.stem}-{src.suffix[1:]}-to-docx", ([pdf_png(ref_pdf)] if ref_pdf else []) + [office_png(f)],
+                         (["원본 (한글 → PDF)"] if ref_pdf else []) + ["→ DOCX (데스크톱 LibreOffice로 열기)"])
                 elif kind == ".docx":
                     import docx
                     d = docx.Document(str(f))
@@ -232,7 +255,7 @@ with sync_playwright() as p:
             except Exception as e:
                 check(False, f"{name} → {f.name}: 검사 실패 {e}")
 
-    expected = {n: 1 for n in to_pdf} | {"업무계획.pdf": 5}
+    expected = {n: 1 for n in to_pdf} | {n: 2 for n in hwp_files} | {"업무계획.pdf": 5}
     for n, cnt in expected.items():
         check(len(results.get(n, [])) == cnt, f"{n}: 결과 파일 {len(results.get(n, []))}/{cnt}개")
 

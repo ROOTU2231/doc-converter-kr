@@ -1,8 +1,8 @@
 // 안드로이드 앱용 연결 코드: 앱(Kotlin) ↔ 변환 엔진(hwp-pdf.js)
 //
 // 1. 앱이 고른 파일을 /input 주소로 넘겨 준다.
-// 2. hwp-pdf.js 가 PDF 로 바꾼다.
-// 3. 완성된 PDF 를 조각내 앱으로 보내면 앱이 다운로드 폴더에 저장한다.
+// 2. hwp-pdf.js 가 PDF 로, hwp-docx.js 가 워드(DOCX)로 바꾼다.
+// 3. 완성된 파일을 조각내 앱으로 보내면 앱이 다운로드 폴더에 저장한다.
 
 import { initEngine, hwpToPdf, errText } from './hwp-pdf.js';
 
@@ -37,23 +37,29 @@ async function start() {
   }
 }
 
-/** 앱이 호출: /input 에 있는 파일을 PDF 로 변환 */
-window.convertCurrent = async function (fileName) {
+/** 앱이 호출: /input 에 있는 파일을 변환. format 은 'pdf'(기본) 또는 'docx' */
+window.convertCurrent = async function (fileName, format = 'pdf') {
   try {
     const res = await fetch('/input?t=' + Date.now());
     if (!res.ok) throw new Error('파일을 읽지 못했어요.');
-    await window.convertBytes(new Uint8Array(await res.arrayBuffer()), fileName);
+    await window.convertBytes(new Uint8Array(await res.arrayBuffer()), fileName, format);
   } catch (e) {
     bridge.onError(errText(e));
   }
 };
 
-/** 파일 내용(bytes)을 PDF 로 변환해 bridge 로 전달. 실패하면 bridge.onError */
-window.convertBytes = async function (bytes, fileName) {
+/** 파일 내용(bytes)을 변환해 bridge 로 전달. 실패하면 bridge.onError */
+window.convertBytes = async function (bytes, fileName, format = 'pdf') {
   if (!ready) { bridge.onError('변환 엔진이 아직 준비되지 않았어요.'); return; }
+  const stem = fileName.replace(/\.hwpx?$/i, '');
   try {
-    const pdf = await hwpToPdf(bytes, { onProgress: (d, t) => bridge.onProgress(d, t) });
-    sendToApp(pdf, fileName.replace(/\.hwpx?$/i, '') + '.pdf');
+    if (format === 'docx') {
+      const { hwpToDocx } = await import('./hwp-docx.js');
+      sendToApp(await hwpToDocx(bytes), stem + '.docx');
+    } else {
+      const pdf = await hwpToPdf(bytes, { onProgress: (d, t) => bridge.onProgress(d, t) });
+      sendToApp(pdf, stem + '.pdf');
+    }
   } catch (e) {
     bridge.onError(errText(e));
   }

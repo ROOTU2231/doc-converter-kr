@@ -35,6 +35,11 @@
   <h1>PC용 문서 변환기</h1>
   <p class="sub">한글·워드·PPT·엑셀 파일을 글자 검색이 되는 PDF로 바꿔요. 여러 개를 한 번에 올려도 돼요.</p>
 
+  <p style="margin:0 0 12px">바꿀 형식:
+    <label><input type="radio" name="to" value="pdf" checked> PDF</label>
+    <label style="margin-left:12px"><input type="radio" name="to" value="docx"> 워드 (DOCX)</label>
+  </p>
+
   <label id="drop">
     <input id="pick" type="file" accept=".hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.rtf" multiple hidden>
     <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
@@ -73,7 +78,8 @@ async function convert(file) {
 
   if (!/\.(hwpx?|docx?|pptx?|xlsx?|odt|odp|ods|rtf)$/i.test(file.name)) { fail(li, state, '한글·워드·PPT·엑셀 파일만 가능해요'); return; }
 
-  const body = new FormData(); body.append('file', file);
+  const to = document.querySelector('input[name=to]:checked').value;
+  const body = new FormData(); body.append('file', file); body.append('to', to);
   try {
     const res = await fetch('api/convert', { method: 'POST', body });
     if (!res.ok) {
@@ -84,8 +90,8 @@ async function convert(file) {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = file.name.replace(/\.[^.]+$/, '') + '.pdf';
-    a.textContent = 'PDF 받기';
+    a.download = file.name.replace(/\.[^.]+$/, '') + '.' + to;
+    a.textContent = to === 'docx' ? '워드 받기' : 'PDF 받기';
     li.classList.add('ok'); state.textContent = '완료'; li.append(a);
   } catch (e) {
     fail(li, state, '서버에 연결할 수 없어요');

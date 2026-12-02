@@ -21,7 +21,10 @@ mkdir -p "$OUT/engine/vendor" "$OUT/lo" "$OUT/fonts"
 # 화면과 엔진 코드
 cp "$ROOT/web/index.html" "$ROOT/web/app.js" "$OUT/"
 cp "$ROOT/web/engine/"*.js "$OUT/engine/"
-cp "$ROOT/android/app/src/main/assets/web/hwp-pdf.js" "$OUT/engine/"   # 앱과 같은 HWP 엔진 코드
+# 앱과 같은 한글 엔진 코드 (한글 → PDF, 한글 → 워드, HWPX → DOCX)
+for f in hwp-pdf.js hwp-docx.js hwpx-to-docx.js; do
+  cp "$ROOT/android/app/src/main/assets/web/$f" "$OUT/engine/"
+done
 
 # rhwp (HWP/HWPX 렌더러, PDF 가져오기)
 for f in rhwp.js rhwp_bg.wasm; do

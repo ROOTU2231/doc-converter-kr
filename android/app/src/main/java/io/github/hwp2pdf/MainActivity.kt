@@ -20,6 +20,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.ProgressBar
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
@@ -45,8 +46,12 @@ class MainActivity : Activity() {
     private var pending: Uri? = null      // 엔진 준비 전에 들어온 파일
     @Volatile private var currentInput: Uri? = null
     private var currentName = ""
+    @Volatile private var outputName = ""
+    @Volatile private var outputMime = MIME_PDF
     private var busy = false
-    private var lastPdf: Uri? = null
+    private var lastFile: Uri? = null
+    private var lastMime = MIME_PDF
+    private lateinit var formatGroup: RadioGroup
     private var lastError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,7 +71,14 @@ class MainActivity : Activity() {
             }
             startActivityForResult(intent, REQ_PICK)
         }
-        openButton.setOnClickListener { lastPdf?.let(::openPdf) }
+        openButton.setOnClickListener { lastFile?.let { openFile(it, lastMime) } }
+
+        // 변환 형식 (PDF / 워드) — 마지막 선택을 기억
+        formatGroup = findViewById(R.id.format)
+        formatGroup.check(if (prefs().getString(KEY_FORMAT, "pdf") == "docx") R.id.format_docx else R.id.format_pdf)
+        formatGroup.setOnCheckedChangeListener { _, id ->
+            prefs().edit().putString(KEY_FORMAT, if (id == R.id.format_docx) "docx" else "pdf").apply()
+        }
         findViewById<TextView>(R.id.report).setOnClickListener { openIssue() }
 
         setupEngine()
@@ -162,6 +174,8 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun begin(name: String) {
             closeQuietly()
+            outputName = name
+            outputMime = mimeFor(name)
             try {
                 val (uri, stream) = createDownload(name)
                 outUri = uri
@@ -247,17 +261,19 @@ class MainActivity : Activity() {
         setBusy(true)
         openButton.visibility = View.GONE
         setStatus("변환 중… $name")
-        engine.evaluateJavascript("window.convertCurrent(${JSONObject.quote(name)})", null)
+        val format = if (formatGroup.checkedRadioButtonId == R.id.format_docx) "docx" else "pdf"
+        engine.evaluateJavascript("window.convertCurrent(${JSONObject.quote(name)}, ${JSONObject.quote(format)})", null)
     }
 
     private fun onConverted(pdf: Uri) {
         lastError = null
         setBusy(false)
         currentInput = null
-        lastPdf = pdf
-        setStatus("완료! 다운로드/HWP2PDF 폴더에 저장했어요.\n${pdfName(currentName)}")
+        lastFile = pdf
+        lastMime = outputMime
+        setStatus("완료! 다운로드/HWP2PDF 폴더에 저장했어요.\n$outputName")
         openButton.visibility = View.VISIBLE
-        openPdf(pdf)
+        openFile(pdf, outputMime)
     }
 
     private fun onFailed(message: String) {
@@ -272,7 +288,7 @@ class MainActivity : Activity() {
     private fun createDownload(fileName: String): Pair<Uri, OutputStream> {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+            put(MediaStore.Downloads.MIME_TYPE, mimeFor(fileName))
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HWP2PDF")
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
@@ -286,15 +302,19 @@ class MainActivity : Activity() {
         return uri to stream
     }
 
-    private fun openPdf(uri: Uri) {
+    private fun mimeFor(fileName: String) =
+        if (fileName.endsWith(".docx", ignoreCase = true)) MIME_DOCX else MIME_PDF
+
+    private fun openFile(uri: Uri, mime: String) {
         val view = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
+            setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         try {
             startActivity(view)
         } catch (e: ActivityNotFoundException) {
-            toast("PDF를 열 수 있는 앱이 없어요. 다운로드 폴더에서 확인하세요.")
+            toast(if (mime == MIME_DOCX) "워드 문서를 열 수 있는 앱이 없어요. 다운로드 폴더에서 확인하세요."
+                  else "PDF를 열 수 있는 앱이 없어요. 다운로드 폴더에서 확인하세요.")
         }
     }
 
@@ -330,7 +350,6 @@ class MainActivity : Activity() {
         }.getOrNull() ?: uri.lastPathSegment
     }
 
-    private fun pdfName(name: String) = name.replace(Regex("\\.hwpx?$", RegexOption.IGNORE_CASE), "") + ".pdf"
 
     private fun setBusy(value: Boolean) {
         busy = value
@@ -342,10 +361,15 @@ class MainActivity : Activity() {
         status.text = text
     }
 
+    private fun prefs() = getSharedPreferences("settings", MODE_PRIVATE)
+
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     companion object {
         private const val REQ_PICK = 1
+        private const val KEY_FORMAT = "format"
+        private const val MIME_PDF = "application/pdf"
+        private const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val HOST = "appassets.androidplatform.net"
         private const val REPO = "https://github.com/ROOTU2231/doc-converter-kr"
     }

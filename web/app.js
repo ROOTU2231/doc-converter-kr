@@ -1,7 +1,7 @@
 // 문서 변환기 화면
 //
 // 파일을 받으면 종류에 따라:
-//   한글(hwp/hwpx)            → PDF  (engine/hwp-pdf.js, rhwp)
+//   한글(hwp/hwpx)            → PDF 또는 워드 중 선택 (engine/hwp-pdf.js, engine/hwp-docx.js)
 //   워드·PPT·엑셀 등          → PDF  (engine/office.js, LibreOffice WebAssembly)
 //   PDF                        → 사용자가 고른 형식 (engine/pdf-to.js)
 // 엔진은 처음 쓸 때만 불러오고, 변환은 한 번에 하나씩 차례로 한다.
@@ -11,6 +11,11 @@ const REPO = 'https://github.com/ROOTU2231/doc-converter-kr';
 const HWP = /\.(hwp|hwpx)$/i;
 const OFFICE = /\.(doc|docx|ppt|pptx|xls|xlsx|odt|odp|ods|rtf)$/i;
 const PDF = /\.pdf$/i;
+
+const HWP_TARGETS = {
+  pdf: { label: 'PDF', ext: 'pdf', mime: 'application/pdf' },
+  docx: { label: '워드 (DOCX)', ext: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+};
 
 const TARGETS = {
   hwp: { label: '한글 (HWP)', ext: 'hwp', mime: 'application/x-hwp' },
@@ -34,7 +39,9 @@ pick.addEventListener('change', () => { addFiles(pick.files); pick.value = ''; }
 function addFiles(files) {
   for (const file of files) {
     const row = makeRow(file.name);
-    if (HWP.test(file.name) || OFFICE.test(file.name)) {
+    if (HWP.test(file.name)) {
+      showHwpChoices(file, row);
+    } else if (OFFICE.test(file.name)) {
       row.state('대기 중');
       enqueue(() => toPdf(file, row));
     } else if (PDF.test(file.name)) {
@@ -47,8 +54,9 @@ function addFiles(files) {
 
 // ------------------------------------------------------------------ 변환
 
-async function toPdf(file, row) {
+async function toPdf(file, row, keep = false) {
   row.busy(true);
+  row.clearError();
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let pdf;
@@ -66,7 +74,42 @@ async function toPdf(file, row) {
         row.progress(done / total);
       });
     }
-    row.done(new Blob([pdf], { type: 'application/pdf' }), stem(file.name) + '.pdf', 'PDF 받기');
+    row.done(new Blob([pdf], { type: 'application/pdf' }), stem(file.name) + '.pdf', 'PDF 받기', keep);
+  } catch (e) {
+    row.fail(message(e), file.name);
+  }
+}
+
+function showHwpChoices(file, row) {
+  row.state('어떤 형식으로 바꿀까요?');
+  const box = document.createElement('div');
+  box.className = 'choices';
+  for (const [key, t] of Object.entries(HWP_TARGETS)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = t.label;
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      row.state('대기 중');
+      enqueue(() => fromHwp(file, row, key).finally(() => { b.disabled = false; }));
+    });
+    box.append(b);
+  }
+  row.li.append(box);
+}
+
+async function fromHwp(file, row, key) {
+  if (key === 'pdf') return toPdf(file, row, true);
+  const t = HWP_TARGETS[key];
+  row.busy(true);
+  row.clearError();
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    row.state('워드로 바꾸는 중…');
+    await nextFrame();
+    const { hwpToDocx } = await import('./engine/hwp-docx.js');
+    const out = await hwpToDocx(bytes);
+    row.done(new Blob([out], { type: t.mime }), stem(file.name) + '.' + t.ext, t.label + ' 받기', true);
   } catch (e) {
     row.fail(message(e), file.name);
   }
@@ -198,4 +241,4 @@ document.getElementById('report-bug').href = issueUrl('bug_report.yml');
 document.getElementById('report-feature').href = issueUrl('feature_request.yml');
 
 // 테스트용: 자동 테스트가 화면 없이 엔진을 부를 수 있게
-window.__app = { toPdf, fromPdf, makeRow };
+window.__app = { toPdf, fromPdf, fromHwp, makeRow };

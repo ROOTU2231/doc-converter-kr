@@ -38,7 +38,7 @@ export async function pdfToHwp(bytes, { format = 'hwp', layout = 'fidelity' } = 
 export async function pdfToDocx(bytes) {
   await initEngine();
   await loadScript(JSZIP);
-  const { hwpxToDocx } = await import('./hwpx-to-docx.js');
+  const { hwpxToDocx } = await import('./hwpx-to-docx.js');   // 앱과 공용 (android/app/src/main/assets/web/)
   const doc = importPdf(bytes, 'fidelity');   // 쪽마다 구역이 나뉘어 좌표를 쪽별로 다룰 수 있다
   let hwpx;
   try {

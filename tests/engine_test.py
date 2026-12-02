@@ -67,19 +67,30 @@ with sync_playwright() as p:
         print("엔진 로드 실패:", state, *logs, sep="\n")
         sys.exit(1)
 
-    for sample in samples:
+    for sample, fmt in [(s, f) for s in samples for f in ("pdf", "docx")]:
         current["path"] = sample
         name = Path(sample).name
         page.evaluate("() => { window.__lastPdf = undefined; window.__lastError = undefined; }")
-        page.evaluate("(n) => window.convertCurrent(n)", name)
+        page.evaluate("([n, f]) => window.convertCurrent(n, f)", [name, fmt])
         page.wait_for_function("() => window.__lastPdf !== undefined || window.__lastError !== undefined",
                                timeout=300_000)
         err = page.evaluate("window.__lastError")
         if err:
-            print(f"✗ {name}: {err}")
+            print(f"✗ {name} → {fmt}: {err}")
             failed += 1
             continue
         pdf = base64.b64decode(page.evaluate("window.__lastPdf"))
+        if fmt == "docx":
+            target = out / (Path(name).stem + ".docx")
+            target.write_bytes(pdf)
+            import zipfile, io as _io
+            try:
+                ok = "word/document.xml" in zipfile.ZipFile(_io.BytesIO(pdf)).namelist()
+            except zipfile.BadZipFile:
+                ok = False
+            print(f"{'✓' if ok else '✗'} {name} → DOCX {len(pdf) // 1024}KB → {target}")
+            failed += 0 if ok else 1
+            continue
         pages = len(re.findall(rb"/Type /Page\b", pdf))
         target = out / (Path(name).stem + ".pdf")
         target.write_bytes(pdf)

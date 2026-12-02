@@ -58,6 +58,7 @@ jobs:
           BASE="https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples"
           q() { python -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$1"; }
           curl -fsSL -o 2010-01-06.hwp "$BASE/2010-01-06.hwp"
+          curl -fsSL -o 복학원서.hwpx "$BASE/$(q '복학원서.hwpx')"
           curl -fsSL -o 업무계획.pdf "$BASE/$(q '2022년 국립국어원 업무계획.pdf')"
           ls -la
 
