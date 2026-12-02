@@ -1,6 +1,6 @@
 name: Web (GitHub Pages)
 
-# web/index.html + 앱과 같은 변환 엔진(convert.js, rhwp)을 GitHub Pages 로 배포한다.
+# 웹 버전을 만들고, 실제 브라우저로 모든 변환을 시험한 뒤 통과하면 GitHub Pages 로 배포한다.
 on:
   push:
     branches: [main]
@@ -8,7 +8,11 @@ on:
       - "web/**"
       - "android/app/src/main/assets/web/**"
       - "android/app/build.gradle.kts"
+      - "tests/web_test.py"
+      - "tests/make_samples.py"
       - ".github/workflows/pages.yml"
+  pull_request:
+    paths: ["web/**", "tests/web_test.py"]
   workflow_dispatch:
 
 permissions:
@@ -17,37 +21,68 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-nanum fonts-noto-cjk poppler-utils libreoffice-writer-nogui libreoffice-impress-nogui >/dev/null
+          pip install -q playwright pillow python-docx python-pptx
+          python -m playwright install --with-deps chromium >/dev/null
+
+      - name: Build site
+        run: web/build.sh _site
+
+      - name: Make test samples
+        run: |
+          mkdir -p samples && cd samples
+          python ../tests/make_samples.py .
+          soffice --headless --convert-to doc 한글샘플.docx >/dev/null
+          soffice --headless --convert-to ppt 발표샘플.pptx >/dev/null
+          BASE="https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples"
+          q() { python -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$1"; }
+          curl -fsSL -o 2010-01-06.hwp "$BASE/2010-01-06.hwp"
+          curl -fsSL -o 업무계획.pdf "$BASE/$(q '2022년 국립국어원 업무계획.pdf')"
+          ls -la
+
+      - name: Test in a real browser
+        run: python tests/web_test.py _site samples web-test-output
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: web-test-output
+          path: web-test-output/
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
   deploy:
+    needs: build-and-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Build site
-        run: |
-          # 앱과 같은 rhwp 버전을 사용 (android/app/build.gradle.kts 의 rhwpVersion)
-          VERSION=$(grep -oP 'val rhwpVersion = "\K[^"]+' android/app/build.gradle.kts)
-          echo "rhwp $VERSION"
-          mkdir -p _site/vendor
-          cp web/index.html _site/
-          cp android/app/src/main/assets/web/convert.js _site/
-          for f in rhwp.js rhwp_bg.wasm; do
-            curl -fsSL -o "_site/vendor/$f" "https://cdn.jsdelivr.net/npm/@rhwp/core@$VERSION/$f"
-          done
-          touch _site/.nojekyll
-          ls -la _site _site/vendor
-
       - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-
       - id: deployment
         uses: actions/deploy-pages@v4

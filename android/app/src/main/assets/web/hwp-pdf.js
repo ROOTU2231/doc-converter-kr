@@ -1,0 +1,209 @@
+// HWP/HWPX 엔진 (rhwp WebAssembly) 공용 모듈 — 안드로이드 앱과 웹 버전이 함께 쓴다.
+//
+// - initEngine(): rhwp 를 한 번만 불러온다.
+// - hwpToPdf(): 한글 파일 → PDF (페이지를 그림으로 그려 PDF 로 묶음)
+// - renderPageImage(): 문서의 한 쪽을 그림(JPEG/PNG)으로
+// - buildPdf(): JPEG 페이지들로 PDF 만들기 (외부 라이브러리 없이)
+
+import init, { HwpDocument } from './vendor/rhwp.js';
+
+export { HwpDocument };
+
+const SCALE = 2;          // 해상도 배율 (96dpi 기준 2배 ≈ 192dpi)
+const JPEG_QUALITY = 0.88;
+
+let loading = null;
+
+/** rhwp 엔진 준비 (여러 번 불러도 한 번만 실행) */
+export function initEngine() {
+  if (!loading) {
+    loading = (async () => {
+      // rhwp 가 글자 폭을 잴 때 쓰는 함수
+      const measureCtx = document.createElement('canvas').getContext('2d');
+      globalThis.measureTextWidth = (font, text) => {
+        measureCtx.font = font;
+        return measureCtx.measureText(text).width;
+      };
+      await init({ module_or_path: new URL('./vendor/rhwp_bg.wasm', import.meta.url) });
+    })();
+    loading.catch(() => { loading = null; });   // 실패하면 다음에 다시 시도
+  }
+  return loading;
+}
+
+/** 한글 파일 → 문서 객체 (실패하면 알기 쉬운 오류) */
+export function openHwp(bytes) {
+  try {
+    return new HwpDocument(bytes);
+  } catch (e) {
+    throw new Error('한글 파일을 열 수 없어요. 손상됐거나 암호·배포용 문서일 수 있어요. (' + errText(e) + ')');
+  }
+}
+
+/** 한글 파일(bytes) → PDF(Uint8Array) */
+export async function hwpToPdf(bytes, { onProgress } = {}) {
+  await initEngine();
+  const doc = openHwp(bytes);
+  try {
+    return await docToPdf(doc, { onProgress });
+  } finally {
+    try { doc.free(); } catch {}
+  }
+}
+
+/** 열린 문서 객체 → PDF */
+export async function docToPdf(doc, { onProgress } = {}) {
+  const total = doc.pageCount();
+  if (!total) throw new Error('페이지가 없는 문서예요.');
+  const pages = [];
+  for (let i = 0; i < total; i++) {
+    pages.push(await renderPageImage(doc, i));
+    onProgress?.(i + 1, total);
+  }
+  return buildPdf(pages);
+}
+
+/**
+ * 한 쪽을 그림으로. 결과: { bytes, type, pxW, pxH, ptW, ptH }
+ * type 'image/jpeg'(기본) 또는 'image/png'
+ */
+export async function renderPageImage(doc, index, { scale = SCALE, type = 'image/jpeg' } = {}) {
+  const svgText = doc.renderPageSvg(index);
+  const { width, height } = svgSize(svgText);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  const white = () => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  };
+  white();
+
+  let bytes;
+  try {
+    const img = await loadSvg(svgText);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    bytes = await canvasBytes(canvas, type);
+  } catch (e) {
+    // SVG 를 이미지로 그리지 못하면 rhwp 의 캔버스 렌더러로 다시 시도
+    doc.renderPageToCanvas(index, canvas, scale);
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width; copy.height = canvas.height;
+    const g = copy.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, copy.width, copy.height);
+    g.drawImage(canvas, 0, 0);
+    bytes = await canvasBytes(copy, type);
+  }
+
+  return {
+    bytes,
+    jpeg: type === 'image/jpeg' ? bytes : undefined,
+    type,
+    pxW: canvas.width,
+    pxH: canvas.height,
+    ptW: width * 72 / 96,   // CSS px(96dpi) → PDF pt(72dpi)
+    ptH: height * 72 / 96,
+  };
+}
+
+/** SVG 문자열에서 페이지 크기(px)를 읽는다 */
+function svgSize(svgText) {
+  const head = svgText.slice(0, 2000);
+  const num = (name) => {
+    const m = head.match(new RegExp(`\\s${name}="([\\d.]+)(px)?"`));
+    return m ? parseFloat(m[1]) : NaN;
+  };
+  let width = num('width'), height = num('height');
+  if (!(width > 0 && height > 0)) {
+    const vb = head.match(/viewBox="[\d.\-]+[\s,]+[\d.\-]+[\s,]+([\d.]+)[\s,]+([\d.]+)"/);
+    if (vb) { width = parseFloat(vb[1]); height = parseFloat(vb[2]); }
+  }
+  if (!(width > 0 && height > 0)) { width = 794; height = 1123; } // A4
+  return { width, height };
+}
+
+function loadSvg(svgText) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG 이미지 변환 실패')); };
+    img.src = url;
+  });
+}
+
+function canvasBytes(canvas, type) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(async (blob) => {
+      if (!blob) { reject(new Error('이미지 생성 실패')); return; }
+      resolve(new Uint8Array(await blob.arrayBuffer()));
+    }, type, JPEG_QUALITY);
+  });
+}
+
+/** JPEG 페이지들로 PDF 파일을 만든다 (외부 라이브러리 없이) */
+export function buildPdf(pages) {
+  const enc = new TextEncoder();
+  const parts = [];
+  const offsets = [];
+  let length = 0;
+  const push = (data) => {
+    const bytes = typeof data === 'string' ? enc.encode(data) : data;
+    parts.push(bytes);
+    length += bytes.length;
+  };
+  const startObj = (id) => { offsets[id] = length; push(`${id} 0 obj\n`); };
+
+  // 객체 번호: 1 카탈로그, 2 페이지 목록, 그 뒤로 페이지마다 (페이지, 내용, 이미지) 3개씩
+  const pageIds = pages.map((_, i) => 3 + i * 3);
+  const fmt = (n) => (Math.round(n * 100) / 100).toString();
+
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+  startObj(1);
+  push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  startObj(2);
+  push(`<< /Type /Pages /Count ${pages.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>\nendobj\n`);
+
+  pages.forEach((p, i) => {
+    const pageId = pageIds[i], contentId = pageId + 1, imageId = pageId + 2;
+    const w = fmt(p.ptW), h = fmt(p.ptH);
+    const jpeg = p.jpeg ?? p.bytes;
+
+    startObj(pageId);
+    push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] ` +
+         `/Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+
+    const content = `q\n${w} 0 0 ${h} 0 0 cm\n/Im${i} Do\nQ\n`;
+    startObj(contentId);
+    push(`<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
+
+    startObj(imageId);
+    push(`<< /Type /XObject /Subtype /Image /Width ${p.pxW} /Height ${p.pxH} ` +
+         `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    push(jpeg);
+    push('\nendstream\nendobj\n');
+  });
+
+  const objCount = 3 + pages.length * 3;
+  const xrefStart = length;
+  let xref = `xref\n0 ${objCount}\n0000000000 65535 f \n`;
+  for (let id = 1; id < objCount; id++) {
+    xref += String(offsets[id]).padStart(10, '0') + ' 00000 n \n';
+  }
+  push(xref);
+  push(`trailer\n<< /Size ${objCount} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+
+  const out = new Uint8Array(length);
+  let pos = 0;
+  for (const part of parts) { out.set(part, pos); pos += part.length; }
+  return out;
+}
+
+export function errText(e) {
+  return (e && (e.message || e.toString())) || String(e);
+}

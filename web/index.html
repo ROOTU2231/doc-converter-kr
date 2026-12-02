@@ -3,206 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HWP → PDF 변환기</title>
-<meta name="description" content="한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 변환합니다.">
+<title>문서 변환기 — 한글·워드·PPT ↔ PDF</title>
+<meta name="description" content="한글(HWP)·워드·파워포인트 파일을 PDF로, PDF를 한글·워드·파워포인트로 바꿔요. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 변환합니다.">
+<!-- 워드·PPT 변환 엔진이 SharedArrayBuffer 를 쓰려면 필요 (처음 한 번 페이지가 새로 고쳐질 수 있어요) -->
+<script src="coi-serviceworker.js"></script>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; --line:#e5e7eb; }
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; --line:#e5e7eb; --chip:#eef2ff; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#111318; --card:#1b1e25; --text:#e8eaed; --muted:#9aa0a6; --line:#2d313a; }
+    :root { --bg:#111318; --card:#1b1e25; --text:#e8eaed; --muted:#9aa0a6; --line:#2d313a; --chip:#1e2a4a; }
   }
   * { box-sizing: border-box; }
   body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
          background:var(--bg); color:var(--text); line-height:1.5; }
-  main { max-width:640px; margin:0 auto; padding:40px 20px 56px; }
+  main { max-width:680px; margin:0 auto; padding:36px 20px 56px; }
   h1 { font-size:1.6rem; margin:0 0 6px; }
   p.sub { color:var(--muted); margin:0 0 20px; }
-  #engine { font-size:.9rem; color:var(--muted); margin:0 0 12px; }
-  #engine.ok { color:var(--ok); } #engine.err { color:var(--err); }
-  #drop { display:block; border:2px dashed var(--line); border-radius:16px; background:var(--card); padding:44px 20px;
+  .formats { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 16px; padding:0; list-style:none; }
+  .formats li { background:var(--chip); border-radius:999px; padding:3px 10px; font-size:.85rem; }
+  #drop { display:block; border:2px dashed var(--line); border-radius:16px; background:var(--card); padding:40px 20px;
           text-align:center; cursor:pointer; transition:border-color .15s, background .15s; }
   #drop.over { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--card)); }
   #drop strong { display:block; font-size:1.1rem; margin-bottom:6px; }
   #drop span { color:var(--muted); font-size:.9rem; }
-  ul { list-style:none; padding:0; margin:20px 0 0; }
-  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px;
-       display:flex; align-items:center; gap:12px; }
-  li .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  li .state { font-size:.9rem; color:var(--muted); white-space:nowrap; }
-  li.ok .state { color:var(--ok); } li.err .state { color:var(--err); white-space:normal; }
-  li a { color:var(--accent); font-weight:600; text-decoration:none; white-space:nowrap; }
+  #list { list-style:none; padding:0; margin:20px 0 0; }
+  .row { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px; }
+  .row .top { display:flex; align-items:center; gap:12px; }
+  .row .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .row .state { font-size:.9rem; color:var(--muted); }
+  .row.ok .state { color:var(--ok); } .row.err .state { color:var(--err); }
+  .row .links { display:flex; flex-wrap:wrap; gap:8px 14px; margin-top:6px; }
+  .row a { color:var(--accent); font-weight:600; text-decoration:none; }
+  .row .choices { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .row button { font:inherit; font-size:.9rem; border:1px solid var(--accent); color:var(--accent); background:transparent;
+                border-radius:8px; padding:6px 12px; cursor:pointer; }
+  .row button:hover { background:color-mix(in srgb, var(--accent) 10%, transparent); }
+  .row button:disabled { opacity:.5; cursor:default; }
+  .row .opt { width:100%; font-size:.85rem; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .bar { height:4px; background:var(--line); border-radius:4px; margin-top:8px; overflow:hidden; display:none; }
+  .bar > i { display:block; height:100%; width:0; background:var(--accent); transition:width .2s; }
+  .row.busy .bar { display:block; }
   section.info { margin-top:32px; font-size:.9rem; color:var(--muted); }
-  section.info h2 { font-size:1rem; color:var(--text); margin:20px 0 6px; }
-  section.info ul { margin:0; padding-left:1.2em; list-style:disc; }
-  section.info li { display:list-item; background:none; border:0; padding:0; margin:0 0 4px; }
+  section.info h2 { font-size:1rem; color:var(--text); margin:22px 0 6px; }
+  section.info ul { margin:0; padding-left:1.2em; }
+  section.info li { margin:0 0 4px; }
+  table.support { border-collapse:collapse; width:100%; font-size:.85rem; }
+  table.support th, table.support td { border-bottom:1px solid var(--line); padding:6px 4px; text-align:left; vertical-align:top; }
   a { color:var(--accent); }
 </style>
 </head>
 <body>
 <main>
-  <h1>HWP → PDF 변환기</h1>
-  <p class="sub">한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 설치할 것 없이, 여러 개를 한 번에 올려도 돼요.</p>
+  <h1>문서 변환기</h1>
+  <p class="sub">한글·워드·파워포인트 ↔ PDF. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 바꿔요.</p>
 
-  <p id="engine">변환 엔진을 불러오는 중… (처음 한 번만 약 30MB를 받아요)</p>
+  <ul class="formats">
+    <li>한글 → PDF</li><li>워드 → PDF</li><li>파워포인트 → PDF</li><li>엑셀 → PDF</li>
+    <li>PDF → 한글</li><li>PDF → 워드</li><li>PDF → 파워포인트</li>
+  </ul>
 
   <label id="drop">
-    <input id="pick" type="file" accept=".hwp,.hwpx" multiple hidden>
+    <input id="pick" type="file" multiple hidden
+           accept=".hwp,.hwpx,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.rtf">
     <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
-    <span>파일은 인터넷으로 올라가지 않고 이 브라우저 안에서만 변환돼요</span>
+    <span>한글·워드·PPT·엑셀은 PDF로, PDF는 원하는 형식을 골라서 바꿔요</span>
   </label>
 
   <ul id="list"></ul>
 
   <section class="info">
-    <h2>이런 분께 좋아요</h2>
-    <ul>
-      <li>한컴오피스가 없는데 한글 파일을 열어 봐야 할 때</li>
-      <li>굿노트·삼성노트 같은 노트 앱에 PDF로 넣고 필기하고 싶을 때</li>
-      <li>프린트하거나 다른 사람에게 보내기 쉬운 형태가 필요할 때</li>
-    </ul>
+    <h2>무엇을 어떻게 바꾸나요?</h2>
+    <table class="support">
+      <tr><th>바꾸기</th><th>결과</th></tr>
+      <tr><td>한글(hwp, hwpx) → PDF</td><td>모양 그대로. 쪽이 그림으로 들어가서 글자 검색은 안 돼요.</td></tr>
+      <tr><td>워드·PPT·엑셀 → PDF</td><td>글자 그대로 들어가서 검색·복사가 돼요. <b>PC의 Chrome·Edge·Firefox</b>에서만 돼요. 처음 한 번 약 80MB를 받아요.</td></tr>
+      <tr><td>PDF → 한글(hwp, hwpx)</td><td>고칠 수 있는 한글 문서로. "모양 그대로"는 원본 배치를, "편집하기 쉽게"는 문단으로 흐르게 만들어요.</td></tr>
+      <tr><td>PDF → 워드(docx)</td><td>문단·표·그림을 옮겨 고칠 수 있는 문서로. 복잡한 배치는 달라질 수 있어요.</td></tr>
+      <tr><td>PDF → 파워포인트(pptx)</td><td>쪽마다 슬라이드 한 장(그림). 보기·발표용이에요.</td></tr>
+    </table>
 
     <h2>알아 두세요</h2>
     <ul>
-      <li>PDF 안의 페이지는 <b>그림</b>으로 들어가요. 보기·필기·인쇄는 잘 되지만, 글자를 복사하거나 검색할 수는 없어요.</li>
-      <li>글자 검색·복사가 되는 PDF가 필요하면 <a href="https://github.com/ROOTU2231/hwp2pdf#글자-검색이-되는-pdf가-필요하다면">이 설명</a>을 따라 PC용 변환기를 쓰세요.</li>
-      <li>복잡한 표나 특수 글꼴은 한컴오피스에서 본 모양과 조금 다를 수 있어요.</li>
+      <li>파일은 인터넷으로 올라가지 않아요. 모든 변환이 이 브라우저 안에서 일어나요.</li>
+      <li>스캔한 PDF(사진처럼 찍힌 문서)는 글자가 아니라 그림으로 옮겨져요.</li>
+      <li>암호가 걸린 문서, 한글 배포용 문서는 변환할 수 없어요.</li>
+      <li>노트 앱(굿노트·삼성노트 등)에서 필기하려면 PDF로 바꿔서 넣으면 돼요.</li>
     </ul>
 
     <h2>버그 신고 · 기능 요청</h2>
     <ul>
-      <li>변환이 안 되거나 결과가 이상하면 <a id="report-bug" href="https://github.com/ROOTU2231/hwp2pdf/issues/new?template=bug_report.yml" target="_blank" rel="noopener">버그 신고</a>,
-          있었으면 하는 기능은 <a id="report-feature" href="https://github.com/ROOTU2231/hwp2pdf/issues/new?template=feature_request.yml" target="_blank" rel="noopener">기능 요청</a>으로 알려 주세요.</li>
+      <li>변환이 안 되거나 결과가 이상하면 <a id="report-bug" href="https://github.com/ROOTU2231/doc-converter-kr/issues/new?template=bug_report.yml" target="_blank" rel="noopener">버그 신고</a>,
+          있었으면 하는 기능은 <a id="report-feature" href="https://github.com/ROOTU2231/doc-converter-kr/issues/new?template=feature_request.yml" target="_blank" rel="noopener">기능 요청</a>으로 알려 주세요.</li>
       <li>GitHub 계정이 필요해요. 올린 내용은 누구나 볼 수 있으니 개인정보가 담긴 문서는 올리지 마세요.</li>
     </ul>
 
     <h2>안드로이드 앱</h2>
     <ul>
-      <li>카카오톡 등에서 받은 한글 파일을 바로 PDF로 바꾸는 앱도 있어요. <a href="https://github.com/ROOTU2231/hwp2pdf/releases/latest">APK 받기</a></li>
+      <li>카카오톡 등에서 받은 한글 파일을 바로 PDF로 바꾸는 앱도 있어요. <a href="https://github.com/ROOTU2231/doc-converter-kr/releases/latest">APK 받기</a></li>
     </ul>
 
-    <p style="margin-top:20px">오픈소스 · <a href="https://github.com/ROOTU2231/hwp2pdf">GitHub</a> · 변환 엔진 <a href="https://github.com/edwardkim/rhwp">rhwp</a></p>
+    <p style="margin-top:20px">오픈소스 · <a href="https://github.com/ROOTU2231/doc-converter-kr">GitHub</a> ·
+      변환 엔진 <a href="https://github.com/edwardkim/rhwp">rhwp</a>,
+      <a href="https://github.com/matbeedotcom/libreoffice-document-converter">LibreOffice WebAssembly</a></p>
   </section>
 </main>
-
-<script>
-// convert.js(변환 엔진)가 결과를 알려 주는 곳
-(() => {
-  const engine = document.getElementById('engine');
-  const drop = document.getElementById('drop');
-  const pick = document.getElementById('pick');
-  const list = document.getElementById('list');
-
-  const queue = [];       // 변환을 기다리는 { file, row }
-  let ready = false;
-  let current = null;     // 지금 변환 중인 { file, row, resolve }
-
-  window.hwpBridge = {
-    onReady() {
-      ready = true;
-      engine.textContent = '변환 준비 완료';
-      engine.className = 'ok';
-      next();
-    },
-    onProgress(done, total) {
-      if (current) current.row.state.textContent = `변환 중… ${done} / ${total}쪽`;
-    },
-    deliver(pdfBytes, pdfName) {
-      if (!current) return;
-      const url = URL.createObjectURL(new Blob([pdfBytes], { type: 'application/pdf' }));
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = pdfName;
-      a.textContent = 'PDF 받기';
-      current.row.li.classList.add('ok');
-      current.row.state.textContent = '완료';
-      current.row.li.append(a);
-      finishCurrent();
-    },
-    onError(msg) {
-      if (!current) {
-        // 엔진을 불러오다 실패한 경우
-        engine.textContent = msg + ' 페이지를 새로 고쳐 보세요.';
-        engine.className = 'err';
-        return;
-      }
-      fail(current.row, msg, current.file.name);
-      finishCurrent();
-    },
-  };
-
-  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', ev => add(ev.dataTransfer.files));
-  pick.addEventListener('change', () => { add(pick.files); pick.value = ''; });
-
-  function add(files) {
-    for (const file of files) {
-      const row = makeRow(file.name);
-      if (!/\.hwpx?$/i.test(file.name)) { fail(row, 'hwp/hwpx 파일만 가능해요'); continue; }
-      row.state.textContent = ready ? '대기 중' : '엔진 준비를 기다리는 중';
-      queue.push({ file, row });
-    }
-    next();
-  }
-
-  async function next() {
-    if (!ready || current || !queue.length) return;
-    current = queue.shift();
-    current.row.state.textContent = '변환 중…';
-    try {
-      const bytes = new Uint8Array(await current.file.arrayBuffer());
-      await window.convertBytes(bytes, current.file.name);
-    } catch (e) {
-      if (current) { fail(current.row, String(e?.message || e), current.file.name); finishCurrent(); }
-    }
-  }
-
-  function finishCurrent() {
-    current = null;
-    setTimeout(next, 0);
-  }
-
-  function makeRow(name) {
-    const li = document.createElement('li');
-    const n = document.createElement('span'); n.className = 'name'; n.textContent = name;
-    const state = document.createElement('span'); state.className = 'state';
-    li.append(n, state);
-    list.prepend(li);
-    return { li, state };
-  }
-
-  function fail(row, msg, fileName) {
-    row.li.classList.add('err');
-    row.state.textContent = msg;
-    if (fileName) {
-      const a = document.createElement('a');
-      a.href = issueUrl('bug_report.yml', {
-        title: '[버그] 변환 실패: ' + fileName.replace(/^.*\./, '.') + ' 파일',
-        'what-happened': `파일을 변환하려고 했는데 실패했어요.\n\n오류 메시지:\n${msg}`,
-      });
-      a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = '신고';
-      row.li.append(a);
-    }
-  }
-
-  // GitHub 이슈 작성 화면 주소 (사용 환경을 미리 채워 둔다)
-  function issueUrl(template, fields = {}) {
-    const q = new URLSearchParams({ template, platform: '웹 버전', environment: environment(), ...fields });
-    return 'https://github.com/ROOTU2231/hwp2pdf/issues/new?' + q.toString();
-  }
-
-  function environment() {
-    const ua = navigator.userAgent;
-    const os = /Android [\d.]+/.exec(ua)?.[0] || /iPhone OS [\d_]+/.exec(ua)?.[0]?.replace(/_/g, '.') ||
-               /Windows NT [\d.]+/.exec(ua)?.[0] || /Mac OS X [\d_]+/.exec(ua)?.[0]?.replace(/_/g, '.') || (/Linux/.test(ua) ? 'Linux' : '');
-    const br = /(Edg|SamsungBrowser|Whale|Firefox|Chrome|Version)\/[\d.]+/.exec(ua)?.[0] || '';
-    return `웹 버전 / ${os} / ${br.replace('Version/', 'Safari ')}\n${ua}`;
-  }
-
-  document.getElementById('report-bug').href = issueUrl('bug_report.yml');
-  document.getElementById('report-feature').href = issueUrl('feature_request.yml');
-})();
-</script>
-<script type="module" src="convert.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
