@@ -9,13 +9,20 @@ on:
   pull_request:
     paths: ["android/**"]
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "새 Release 버전 (예: v0.2.0). 비워 두면 APK만 빌드"
+        required: false
+        default: ""
 
 permissions:
-  contents: write   # Release 에 APK 첨부
+  contents: write   # Release 생성 및 APK 첨부
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_name || inputs.release_tag }}
     defaults:
       run:
         working-directory: android
@@ -36,7 +43,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          VERSION="${GITHUB_REF_NAME//\//-}"   # 예: v0.1.0, main
+          VERSION="${RELEASE_TAG:-${GITHUB_REF_NAME//\//-}}"   # 예: v0.1.0, main
           cp app/build/outputs/apk/debug/app-debug.apk "../hwp2pdf-${VERSION}.apk"
 
       - uses: actions/upload-artifact@v4
@@ -44,8 +51,17 @@ jobs:
           name: hwp2pdf-apk
           path: hwp2pdf-*.apk
 
-      - name: Attach to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Create or update GitHub Release
+        if: env.RELEASE_TAG != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
+          target_commitish: ${{ github.sha }}
           files: hwp2pdf-*.apk
+          body: |
+            ## 받기
+            - **안드로이드 앱:** 아래 Assets의 `hwp2pdf-${{ env.RELEASE_TAG }}.apk` (Android 10 이상)
+            - **서버 + 웹 버전:** `docker run -d -p 8000:8000 ghcr.io/rootu2231/hwp2pdf:latest`
+
+            HWP 5.0 / HWPX 파일을 지원합니다. 사용법은 README를 참고하세요.

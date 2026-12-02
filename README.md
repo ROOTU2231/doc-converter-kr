@@ -60,7 +60,8 @@ curl -F "file=@문서.hwp" http://localhost:8000/api/convert -o 문서.pdf
 ## 2. 안드로이드 앱
 
 ### APK 받기
-- GitHub에서 새 **Release**(예: `v0.1.0`)를 만들면 Actions가 APK를 빌드해서 그 Release에 첨부합니다.
+- **Releases** 페이지에서 최신 APK를 받을 수 있어요.
+- 새 버전을 낼 때: Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.2.0`)을 넣으면 APK를 빌드해 Release까지 만들어 줍니다. GitHub에서 Release를 직접 만들어도 APK가 자동으로 붙어요.
 - main 브랜치에 푸시할 때마다 Actions 탭의 **Artifacts** 에서도 받을 수 있어요.
 
 ### 사용법
