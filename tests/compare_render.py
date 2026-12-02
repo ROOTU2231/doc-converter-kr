@@ -143,12 +143,15 @@ with sync_playwright() as p:
             name = f"{Path(hwp).stem}-p{n + 1}"
             combo.save(out / f"{name}.png")
             small = combo.copy()
-            small.thumbnail((1500, 1500))
+            small.thumbnail((1400, 1400))
             buf = io.BytesIO()
             small.save(buf, "JPEG", quality=70)
-            print(f"PREVIEW_BEGIN {name}")
-            print(base64.b64encode(buf.getvalue()).decode())
-            print("PREVIEW_END")
+            # 로그 한 줄이 너무 길면 잘리므로 나눠서 출력
+            encoded = base64.b64encode(buf.getvalue()).decode()
+            print(f"PREVIEW_BEGIN {name}", flush=True)
+            for i in range(0, len(encoded), 4000):
+                print(encoded[i:i + 4000])
+            print("PREVIEW_END", flush=True)
 
     browser.close()
 server.shutdown()
