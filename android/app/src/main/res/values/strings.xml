@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HWP→PDF</string>
+    <string name="title">HWP → PDF 변환기</string>
+    <string name="server_label">변환 서버 주소</string>
+    <string name="server_hint">예: http://192.168.0.10:8000</string>
+    <string name="pick">한글 파일 선택</string>
+    <string name="open_pdf">PDF 열기</string>
+    <string name="idle">파일을 고르거나, 다른 앱에서 한글 파일을 이 앱으로 공유하세요.\nPDF는 다운로드 폴더에 저장돼요.</string>
+</resources>

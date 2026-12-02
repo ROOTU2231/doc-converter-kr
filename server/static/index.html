@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HWP → PDF 변환기</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111318; --card:#1b1e25; --text:#e8eaed; --muted:#9aa0a6; --line:#2d313a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background:var(--bg); color:var(--text); }
+  main { max-width:640px; margin:0 auto; padding:40px 20px; }
+  h1 { font-size:1.6rem; margin:0 0 6px; }
+  p.sub { color:var(--muted); margin:0 0 24px; }
+  #drop { border:2px dashed var(--line); border-radius:16px; background:var(--card); padding:48px 20px;
+          text-align:center; cursor:pointer; transition:border-color .15s, background .15s; }
+  #drop.over { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  #drop strong { display:block; font-size:1.1rem; margin-bottom:6px; }
+  #drop span { color:var(--muted); font-size:.9rem; }
+  ul { list-style:none; padding:0; margin:20px 0 0; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px;
+       display:flex; align-items:center; gap:12px; }
+  li .name { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li .state { font-size:.9rem; color:var(--muted); white-space:nowrap; }
+  li.ok .state { color:var(--ok); } li.err .state { color:var(--err); white-space:normal; }
+  li a { color:var(--accent); font-weight:600; text-decoration:none; white-space:nowrap; }
+  footer { margin-top:32px; color:var(--muted); font-size:.8rem; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>HWP → PDF 변환기</h1>
+  <p class="sub">한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 여러 개를 한 번에 올려도 돼요.</p>
+
+  <label id="drop">
+    <input id="pick" type="file" accept=".hwp,.hwpx" multiple hidden>
+    <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
+    <span>파일당 최대 50MB · 변환이 끝나면 서버에서 바로 지워져요</span>
+  </label>
+
+  <ul id="list"></ul>
+
+  <footer>
+    LibreOffice + H2Orestart 기반 오픈소스 변환기입니다. 복잡한 표나 특수 글꼴은 한컴오피스 결과와 다를 수 있어요.
+  </footer>
+</main>
+
+<script>
+const drop = document.getElementById('drop');
+const pick = document.getElementById('pick');
+const list = document.getElementById('list');
+
+['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', ev => handle(ev.dataTransfer.files));
+pick.addEventListener('change', () => { handle(pick.files); pick.value = ''; });
+
+function handle(files) {
+  // 서버 부담을 줄이려고 순서대로 하나씩 변환
+  let chain = Promise.resolve();
+  for (const f of files) chain = chain.then(() => convert(f));
+}
+
+async function convert(file) {
+  const li = document.createElement('li');
+  const name = document.createElement('span'); name.className = 'name'; name.textContent = file.name;
+  const state = document.createElement('span'); state.className = 'state'; state.textContent = '변환 중…';
+  li.append(name, state); list.prepend(li);
+
+  if (!/\.(hwpx?)$/i.test(file.name)) { fail(li, state, 'hwp/hwpx 파일만 가능해요'); return; }
+
+  const body = new FormData(); body.append('file', file);
+  try {
+    const res = await fetch('api/convert', { method: 'POST', body });
+    if (!res.ok) {
+      let msg = `오류 (${res.status})`;
+      try { msg = (await res.json()).detail || msg; } catch {}
+      fail(li, state, msg); return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = file.name.replace(/\.hwpx?$/i, '') + '.pdf';
+    a.textContent = 'PDF 받기';
+    li.classList.add('ok'); state.textContent = '완료'; li.append(a);
+  } catch (e) {
+    fail(li, state, '서버에 연결할 수 없어요');
+  }
+}
+
+function fail(li, state, msg) { li.classList.add('err'); state.textContent = msg; }
+</script>
+</body>
+</html>

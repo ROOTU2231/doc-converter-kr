@@ -1,0 +1,11 @@
+services:
+  hwp2pdf:
+    build: .
+    image: hwp2pdf
+    ports:
+      - "8000:8000"
+    environment:
+      MAX_UPLOAD_MB: "50"
+      CONVERT_TIMEOUT_SEC: "120"
+      MAX_PARALLEL: "2"
+    restart: unless-stopped
