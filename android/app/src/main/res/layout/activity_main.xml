@@ -17,22 +17,6 @@
             android:textSize="24sp"
             android:textStyle="bold" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/server_label"
-            android:textSize="14sp" />
-
-        <EditText
-            android:id="@+id/server"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/server_hint"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:singleLine="true" />
-
         <Button
             android:id="@+id/pick"
             android:layout_width="match_parent"
@@ -65,5 +49,12 @@
             android:layout_marginTop="16dp"
             android:text="@string/open_pdf"
             android:visibility="gone" />
+
+        <!-- 변환 엔진 (화면에는 보이지 않음) -->
+        <WebView
+            android:id="@+id/engine"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:visibility="invisible" />
     </LinearLayout>
 </ScrollView>

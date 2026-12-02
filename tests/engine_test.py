@@ -1,0 +1,95 @@
+"""안드로이드 앱 변환 엔진(assets/web) 실제 동작 테스트.
+
+헤드리스 Chromium 에서 앱과 똑같은 convert.html 을 띄우고
+샘플 HWP/HWPX 파일을 PDF 로 바꿔 본다. GitHub Actions 에서 실행된다.
+
+사용법: python tests/engine_test.py <web 폴더> <출력 폴더> <샘플 파일...>
+"""
+
+import base64
+import http.server
+import re
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+web_dir, out_dir, *samples = sys.argv[1:]
+out = Path(out_dir)
+out.mkdir(parents=True, exist_ok=True)
+current = {"path": None}
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    """앱의 shouldInterceptRequest 와 같은 역할: /web/* 은 assets, /input 은 고른 파일"""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=web_dir, **k)
+
+    def log_message(self, *a):
+        pass
+
+    def translate_path(self, path):
+        path = path.split("?", 1)[0]
+        if path.startswith("/web/"):
+            path = path[len("/web"):]
+        return super().translate_path(path)
+
+    def do_GET(self):
+        if self.path.startswith("/input"):
+            data = Path(current["path"]).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        super().do_GET()
+
+
+Handler.extensions_map.update({".js": "text/javascript", ".wasm": "application/wasm"})
+server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+threading.Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+
+failed = 0
+with sync_playwright() as p:
+    browser = p.chromium.launch()
+    page = browser.new_page()
+    logs = []
+    page.on("console", lambda m: logs.append(m.text))
+    page.on("pageerror", lambda e: logs.append(f"PAGE ERROR {e}"))
+    page.goto(f"{base}/web/convert.html")
+    page.wait_for_function("() => window.__engineState !== undefined", timeout=60_000)
+    state = page.evaluate("window.__engineState")
+    if state != "ready":
+        print("엔진 로드 실패:", state, *logs, sep="\n")
+        sys.exit(1)
+
+    for sample in samples:
+        current["path"] = sample
+        name = Path(sample).name
+        page.evaluate("() => { window.__lastPdf = undefined; window.__lastError = undefined; }")
+        page.evaluate("(n) => window.convertCurrent(n)", name)
+        page.wait_for_function("() => window.__lastPdf !== undefined || window.__lastError !== undefined",
+                               timeout=300_000)
+        err = page.evaluate("window.__lastError")
+        if err:
+            print(f"✗ {name}: {err}")
+            failed += 1
+            continue
+        pdf = base64.b64decode(page.evaluate("window.__lastPdf"))
+        pages = len(re.findall(rb"/Type /Page\b", pdf))
+        target = out / (Path(name).stem + ".pdf")
+        target.write_bytes(pdf)
+        ok = pdf.startswith(b"%PDF-") and pages > 0
+        print(f"{'✓' if ok else '✗'} {name}: {pages}쪽, {len(pdf) // 1024}KB → {target}")
+        failed += 0 if ok else 1
+
+    browser.close()
+
+server.shutdown()
+if logs:
+    print("--- console ---", *logs[-30:], sep="\n")
+sys.exit(1 if failed else 0)

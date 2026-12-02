@@ -1,5 +1,6 @@
 package io.github.hwp2pdf
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
@@ -10,42 +11,52 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Base64
 import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.EditText
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
-import java.io.DataOutputStream
+import java.io.ByteArrayInputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.UUID
-import kotlin.concurrent.thread
+import java.io.OutputStream
 
+/**
+ * 휴대폰 안에서 HWP/HWPX → PDF 변환.
+ *
+ * 보이지 않는 WebView 에서 rhwp(WebAssembly)가 페이지를 그리고 PDF 를 만든다.
+ * 파일은 휴대폰 밖으로 나가지 않는다. (WebView 의 외부 네트워크 요청은 모두 차단)
+ */
 class MainActivity : Activity() {
 
-    private lateinit var serverInput: EditText
+    private lateinit var engine: WebView
     private lateinit var pickButton: Button
     private lateinit var openButton: Button
     private lateinit var progress: ProgressBar
     private lateinit var status: TextView
 
-    private var lastPdf: Uri? = null
+    private var engineReady = false
+    private var pending: Uri? = null      // 엔진 준비 전에 들어온 파일
+    @Volatile private var currentInput: Uri? = null
+    private var currentName = ""
     private var busy = false
+    private var lastPdf: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        serverInput = findViewById(R.id.server)
+        engine = findViewById(R.id.engine)
         pickButton = findViewById(R.id.pick)
         openButton = findViewById(R.id.open)
         progress = findViewById(R.id.progress)
         status = findViewById(R.id.status)
-
-        serverInput.setText(prefs().getString(KEY_SERVER, ""))
 
         pickButton.setOnClickListener {
             val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -56,7 +67,13 @@ class MainActivity : Activity() {
         }
         openButton.setOnClickListener { lastPdf?.let(::openPdf) }
 
+        setupEngine()
         if (savedInstanceState == null) handleIncoming(intent)
+    }
+
+    override fun onDestroy() {
+        engine.destroy()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -71,6 +88,126 @@ class MainActivity : Activity() {
             data?.data?.let(::startConversion)
         }
     }
+
+    // ---------------------------------------------------------------- 변환 엔진
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupEngine() {
+        engine.settings.apply {
+            javaScriptEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+        }
+        engine.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
+                return serveLocal(request.url)
+            }
+        }
+        engine.addJavascriptInterface(Bridge(), "Android")
+        engine.loadUrl("https://$HOST/web/convert.html")
+    }
+
+    /** 앱 내부 가짜 주소(https://appassets.androidplatform.net/...)에 대한 응답. 그 외 요청은 모두 거부. */
+    private fun serveLocal(url: Uri): WebResourceResponse {
+        if (url.host != HOST) return blocked()
+        val path = url.path.orEmpty()
+        return try {
+            when {
+                path == "/input" -> {
+                    val src = currentInput ?: return blocked()
+                    val stream = contentResolver.openInputStream(src) ?: return blocked()
+                    WebResourceResponse("application/octet-stream", null, stream)
+                }
+                path.startsWith("/web/") && !path.contains("..") -> {
+                    val asset = path.removePrefix("/")
+                    WebResourceResponse(mimeOf(asset), "utf-8", assets.open(asset))
+                }
+                else -> blocked()
+            }
+        } catch (e: IOException) {
+            blocked()
+        }
+    }
+
+    private fun blocked() =
+        WebResourceResponse("text/plain", "utf-8", 403, "Forbidden", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+
+    private fun mimeOf(name: String) = when (name.substringAfterLast('.', "")) {
+        "html" -> "text/html"
+        "js", "mjs" -> "text/javascript"
+        "wasm" -> "application/wasm"
+        "css" -> "text/css"
+        "json" -> "application/json"
+        else -> "application/octet-stream"
+    }
+
+    /** JS → 앱 통신. JavaBridge 스레드에서 호출된다. */
+    private inner class Bridge {
+        private var out: OutputStream? = null
+        private var outUri: Uri? = null
+
+        @JavascriptInterface
+        fun onReady() = runOnUiThread {
+            engineReady = true
+            pending?.let { pending = null; setBusy(false); startConversion(it) }
+        }
+
+        @JavascriptInterface
+        fun onProgress(done: Int, total: Int) = runOnUiThread {
+            setStatus("변환 중… $currentName\n$done / $total 쪽")
+        }
+
+        @JavascriptInterface
+        fun begin(name: String) {
+            closeQuietly()
+            try {
+                val (uri, stream) = createDownload(name)
+                outUri = uri
+                out = stream
+            } catch (e: Exception) {
+                onError(e.message ?: "다운로드 폴더에 저장할 수 없어요.")
+            }
+        }
+
+        @JavascriptInterface
+        fun append(base64: String) {
+            try {
+                out?.write(Base64.decode(base64, Base64.DEFAULT))
+            } catch (e: Exception) {
+                onError("저장 실패: ${e.message}")
+            }
+        }
+
+        @JavascriptInterface
+        fun finish() {
+            val uri = outUri ?: return
+            try {
+                out?.close()
+                out = null
+                val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+                contentResolver.update(uri, values, null, null)
+                outUri = null
+                runOnUiThread { onConverted(uri) }
+            } catch (e: Exception) {
+                onError("저장 실패: ${e.message}")
+            }
+        }
+
+        @JavascriptInterface
+        fun onError(message: String) {
+            closeQuietly()
+            outUri?.let { runCatching { contentResolver.delete(it, null, null) } }
+            outUri = null
+            runOnUiThread { onFailed(message) }
+        }
+
+        private fun closeQuietly() {
+            runCatching { out?.close() }
+            out = null
+        }
+    }
+
+    // ---------------------------------------------------------------- 변환 흐름
 
     /** 다른 앱에서 "열기" 또는 "공유"로 들어온 파일 처리 */
     @Suppress("DEPRECATION")
@@ -90,112 +227,59 @@ class MainActivity : Activity() {
             toast("이미 변환 중이에요.")
             return
         }
-        val server = normalizeServer(serverInput.text.toString())
-        if (server == null) {
-            setStatus("변환 서버 주소를 먼저 입력하세요. (예: http://192.168.0.10:8000)")
-            serverInput.requestFocus()
-            return
-        }
-        prefs().edit().putString(KEY_SERVER, server).apply()
-        serverInput.setText(server)
-
         val name = displayName(source) ?: "document.hwp"
         val lower = name.lowercase()
         if (!lower.endsWith(".hwp") && !lower.endsWith(".hwpx")) {
             setStatus("hwp 또는 hwpx 파일만 변환할 수 있어요.\n선택한 파일: $name")
             return
         }
+        if (!engineReady) {
+            pending = source
+            setStatus("변환 엔진을 준비하는 중… $name")
+            setBusy(true)
+            return
+        }
 
+        currentInput = source
+        currentName = name
         setBusy(true)
-        setStatus("변환 중… $name")
         openButton.visibility = View.GONE
-
-        thread {
-            val result = runCatching { upload(server, source, name) }
-            runOnUiThread {
-                setBusy(false)
-                result.onSuccess { pdf ->
-                    lastPdf = pdf
-                    setStatus("완료! 다운로드 폴더에 저장했어요.\n${pdfName(name)}")
-                    openButton.visibility = View.VISIBLE
-                    openPdf(pdf)
-                }.onFailure { e ->
-                    setStatus("변환 실패: ${e.message ?: e.javaClass.simpleName}")
-                }
-            }
-        }
+        setStatus("변환 중… $name")
+        engine.evaluateJavascript("window.convertCurrent(${JSONObject.quote(name)})", null)
     }
 
-    /** 서버로 파일을 보내고, 받은 PDF를 다운로드 폴더에 저장해 그 Uri를 돌려준다. */
-    private fun upload(server: String, source: Uri, name: String): Uri {
-        val boundary = "----hwp2pdf" + UUID.randomUUID().toString().replace("-", "")
-        val conn = (URL("$server/api/convert").openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = 15_000
-            readTimeout = 180_000
-            setChunkedStreamingMode(64 * 1024)
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-        }
-
-        try {
-            DataOutputStream(conn.outputStream).use { out ->
-                val safeName = name.replace("\"", "_")
-                out.write("--$boundary\r\n".toByteArray())
-                out.write(
-                    "Content-Disposition: form-data; name=\"file\"; filename=\"$safeName\"\r\n"
-                        .toByteArray(Charsets.UTF_8)
-                )
-                out.write("Content-Type: application/octet-stream\r\n\r\n".toByteArray())
-                contentResolver.openInputStream(source).use { input ->
-                    input ?: throw IOException("파일을 열 수 없어요.")
-                    input.copyTo(out, 64 * 1024)
-                }
-                out.write("\r\n--$boundary--\r\n".toByteArray())
-            }
-
-            val code = conn.responseCode
-            if (code != HttpURLConnection.HTTP_OK) {
-                val body = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val detail = runCatching { JSONObject(body).getString("detail") }.getOrNull()
-                throw IOException(detail ?: "서버 오류 ($code)")
-            }
-
-            return saveToDownloads(pdfName(name)) { out ->
-                conn.inputStream.use { it.copyTo(out, 64 * 1024) }
-            }
-        } catch (e: java.net.ConnectException) {
-            throw IOException("서버에 연결할 수 없어요. 주소와 네트워크를 확인하세요.")
-        } catch (e: java.net.SocketTimeoutException) {
-            throw IOException("서버 응답이 너무 늦어요.")
-        } finally {
-            conn.disconnect()
-        }
+    private fun onConverted(pdf: Uri) {
+        setBusy(false)
+        currentInput = null
+        lastPdf = pdf
+        setStatus("완료! 다운로드/HWP2PDF 폴더에 저장했어요.\n${pdfName(currentName)}")
+        openButton.visibility = View.VISIBLE
+        openPdf(pdf)
     }
 
-    private fun saveToDownloads(fileName: String, write: (java.io.OutputStream) -> Unit): Uri {
+    private fun onFailed(message: String) {
+        setBusy(false)
+        currentInput = null
+        pending = null
+        setStatus("변환 실패: $message")
+    }
+
+    /** 다운로드/HWP2PDF 폴더에 새 파일을 만들고 쓰기 스트림을 연다 (완료 전까지는 숨김 상태) */
+    private fun createDownload(fileName: String): Pair<Uri, OutputStream> {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
             put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/HWP2PDF")
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val resolver = contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
             ?: throw IOException("다운로드 폴더에 저장할 수 없어요.")
-        try {
-            resolver.openOutputStream(uri).use { out ->
-                out ?: throw IOException("다운로드 폴더에 저장할 수 없어요.")
-                write(out)
-            }
-            values.clear()
-            values.put(MediaStore.Downloads.IS_PENDING, 0)
-            resolver.update(uri, values, null, null)
-            return uri
-        } catch (e: Exception) {
-            resolver.delete(uri, null, null)
-            throw e
+        val stream = contentResolver.openOutputStream(uri)
+        if (stream == null) {
+            contentResolver.delete(uri, null, null)
+            throw IOException("다운로드 폴더에 저장할 수 없어요.")
         }
+        return uri to stream
     }
 
     private fun openPdf(uri: Uri) {
@@ -219,13 +303,6 @@ class MainActivity : Activity() {
         }.getOrNull() ?: uri.lastPathSegment
     }
 
-    private fun normalizeServer(raw: String): String? {
-        var s = raw.trim().trimEnd('/')
-        if (s.isEmpty()) return null
-        if (!s.startsWith("http://") && !s.startsWith("https://")) s = "http://$s"
-        return s
-    }
-
     private fun pdfName(name: String) = name.replace(Regex("\\.hwpx?$", RegexOption.IGNORE_CASE), "") + ".pdf"
 
     private fun setBusy(value: Boolean) {
@@ -240,10 +317,8 @@ class MainActivity : Activity() {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
-    private fun prefs() = getSharedPreferences("settings", MODE_PRIVATE)
-
     companion object {
         private const val REQ_PICK = 1
-        private const val KEY_SERVER = "server"
+        private const val HOST = "appassets.androidplatform.net"
     }
 }
