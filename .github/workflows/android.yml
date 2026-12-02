@@ -61,6 +61,18 @@ jobs:
       - name: Convert samples to PDF
         run: python tests/engine_test.py android/app/src/main/assets/web engine-output samples/*
 
+      - name: Preview first pages (low resolution, printed to log)
+        if: always()
+        run: |
+          sudo apt-get install -y poppler-utils >/dev/null
+          for pdf in engine-output/*.pdf; do
+            pdftoppm -r 30 -jpeg -jpegopt quality=60 -f 1 -l 1 "$pdf" /tmp/preview
+            echo "PREVIEW_BEGIN $(basename "$pdf")"
+            base64 -w0 /tmp/preview-1.jpg; echo
+            echo "PREVIEW_END"
+            rm -f /tmp/preview-*.jpg
+          done
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

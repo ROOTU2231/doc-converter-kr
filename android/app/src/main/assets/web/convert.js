@@ -9,7 +9,7 @@ import init, { HwpDocument } from './vendor/rhwp.js';
 
 const SCALE = 2;          // 해상도 배율 (96dpi 기준 2배 ≈ 192dpi)
 const JPEG_QUALITY = 0.88;
-const CHUNK = 512 * 1024; // 앱으로 보낼 때 조각 크기
+const CHUNK = 3 * 170 * 1024; // 앱으로 보낼 때 조각 크기 (3의 배수여야 base64 를 이어 붙여도 안전)
 
 const bridge = window.Android ?? {
   // 브라우저에서 단독 테스트할 때 쓰는 대체 구현 (tests/engine_test.py)
