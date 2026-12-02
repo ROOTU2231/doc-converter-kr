@@ -66,11 +66,11 @@ jobs:
         run: |
           sudo apt-get install -y poppler-utils >/dev/null
           for pdf in engine-output/*.pdf; do
-            pdftoppm -r 30 -jpeg -jpegopt quality=60 -f 1 -l 1 "$pdf" /tmp/preview
+            pdftoppm -r 30 -jpeg -jpegopt quality=60 -f 1 -l 1 -singlefile "$pdf" /tmp/preview
             echo "PREVIEW_BEGIN $(basename "$pdf")"
-            base64 -w0 /tmp/preview-1.jpg; echo
+            base64 -w0 /tmp/preview.jpg; echo
             echo "PREVIEW_END"
-            rm -f /tmp/preview-*.jpg
+            rm -f /tmp/preview.jpg
           done
 
       - uses: actions/upload-artifact@v4
