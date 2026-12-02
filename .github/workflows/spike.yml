@@ -1,0 +1,38 @@
+name: Spike (dev)
+
+# 개발용 실험: 브라우저 안 변환 엔진 조사. 수동 실행 전용.
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: "discover 또는 run"
+        default: "discover"
+
+jobs:
+  spike:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install LibreOffice WASM package
+        run: |
+          mkdir -p /tmp/lo && cd /tmp/lo
+          npm init -y >/dev/null
+          npm install @matbee/libreoffice-converter@2.7.2 >/dev/null 2>&1 || npm install @matbee/libreoffice-converter
+          P=node_modules/@matbee/libreoffice-converter
+          echo "=== version"; node -p "require('./$P/package.json').version"
+          echo "=== exports"; node -p "JSON.stringify(require('./$P/package.json').exports, null, 1)"
+          echo "=== dependencies"; node -p "JSON.stringify(require('./$P/package.json').dependencies||{})"
+          echo "=== files"; find $P -maxdepth 3 -type f -printf '%s %p\n' | sort -k2 | head -80
+          echo "=== bare imports in dist js"
+          for f in $(find $P/dist -name '*.js' | head -40); do
+            imps=$(grep -oE "(from|import)\s*['\"][^./'\"][^'\"]*['\"]" "$f" | sort -u | tr '\n' ' ')
+            [ -n "$imps" ] && echo "$f: $imps"
+          done
+          echo "=== font api"; grep -rhoE "loadFonts[A-Za-z]*\([^)]{0,80}\)" $P/dist/*.d.ts 2>/dev/null | sort -u | head -20
+          grep -rn "loadFontsFromUrl" $P/dist/*.d.ts 2>/dev/null | head -5
+          echo "=== browser d.ts (head)"; f=$(ls $P/dist/browser*.d.ts 2>/dev/null | head -1); [ -n "$f" ] && sed -n 1,200p "$f" | grep -vE '^\s*\*|^\s*/\*\*' | head -120
