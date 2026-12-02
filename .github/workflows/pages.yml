@@ -63,6 +63,8 @@ jobs:
 
       - name: Test in a real browser
         run: python tests/web_test.py _site samples web-test-output
+        env:
+          DEBUG_HWPX: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
 
       - uses: actions/upload-artifact@v4
         if: always()

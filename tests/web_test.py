@@ -130,6 +130,32 @@ with sync_playwright() as p:
 
     page.screenshot(path=str(out / "screen.png"), full_page=True)
 
+    # 진단: PDF → '편집하기 쉽게' HWPX 구조 요약 (DOCX 변환 품질 확인용)
+    if __import__("os").environ.get("DEBUG_HWPX"):
+        b64 = base64.b64encode((samples / "업무계획.pdf").read_bytes()).decode()
+        summary = page.evaluate("""async (b64) => {
+            const { pdfToHwp } = await import('./engine/pdf-to.js');
+            const { loadScript } = await import('./engine/util.js');
+            await loadScript('./engine/vendor/jszip.min.js');
+            const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+            const out = {};
+            for (const layout of ['editable', 'fidelity']) {
+              const hwpx = await pdfToHwp(bytes, { format: 'hwpx', layout });
+              const zip = await JSZip.loadAsync(hwpx);
+              const names = Object.keys(zip.files);
+              const sec = await zip.file('Contents/section0.xml').async('string');
+              const count = (t) => (sec.match(new RegExp('<hp:' + t + '[ >]', 'g')) || []).length;
+              out[layout] = { files: names.join(','), len: sec.length,
+                counts: Object.fromEntries(['p','run','t','tbl','pic','rect','drawText','container','line','ctrl'].map(t => [t, count(t)])),
+                head: sec.slice(0, 2500), sample: sec.slice(sec.indexOf('목'), sec.indexOf('목') + 2500) };
+            }
+            return out;
+        }""", b64)
+        for layout, s in summary.items():
+            print(f"=== HWPX {layout}: files={s['files']} len={s['len']} counts={s['counts']}")
+            print("--- head:", s["head"])
+            print("--- around 목차:", s["sample"])
+
     # ---- 결과 받기
     rows = page.locator(".row")
     results = {}
