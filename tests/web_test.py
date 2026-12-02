@@ -217,6 +217,13 @@ with sync_playwright() as p:
                     text = " ".join(pp.text for pp in d.paragraphs)
                     check(len(text.strip()) > 50, f"{name} → DOCX 문단 {len(d.paragraphs)}개, 표 {len(d.tables)}개, 글자 {len(text)}자")
                     emit(f"{src.stem}-to-docx", [pdf_png(src), office_png(f)], ["원본 PDF", "→ DOCX (데스크톱 LibreOffice로 열기)"])
+                    # 표가 있는 본문 쪽도 비교: 원본 4쪽과, 워드 문서에서 같은 글이 있는 쪽
+                    with tempfile.TemporaryDirectory() as d:
+                        subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", d, str(f)], check=True, capture_output=True, timeout=240)
+                        wpdf = Path(d) / (f.stem + ".pdf")
+                        txt = subprocess.run(["pdftotext", "-layout", str(wpdf), "-"], capture_output=True, text=True).stdout.split("\f")
+                        hit = next((i for i, t in enumerate(txt) if "교육 대상 발굴" in t), 3)
+                        emit(f"{src.stem}-to-docx-body", [pdf_png(src, 4), pdf_png(wpdf, hit + 1)], ["원본 PDF 4쪽", f"→ DOCX {hit + 1}쪽"])
                 elif kind == ".pptx":
                     from pptx import Presentation
                     pr = Presentation(str(f))

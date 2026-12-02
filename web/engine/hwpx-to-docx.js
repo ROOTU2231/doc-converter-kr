@@ -249,8 +249,23 @@ async function positionedItems(node, ctx) {
       const runs = textRuns(p, ctx);
       if (!runs.some((r) => r.text?.trim())) return;
       const size = Math.max(...runs.map((r) => r.cs.size || 10));
-      const lh = paras.length > 1 ? h / paras.length : h;
-      out.push({ kind: 'text', x, y: y + i * lh, w, h: lh, runs, size });
+      // 줄 위치·높이: 문단의 줄 배치 정보(lineseg)를 쓰고, 없으면 글자 크기로 추정
+      const seg = desc(p, 'lineseg')[0];
+      const textH = size * 100 * 1.2;
+      let py = y + (paras.length > 1 ? (i * h) / paras.length : 0);
+      let ph = Math.min(paras.length > 1 ? h / paras.length : h, textH * 1.5);
+      let px = x;
+      if (seg) {
+        const vp = parseInt(seg.getAttribute('vertpos') || 'NaN');
+        const vs = parseInt(seg.getAttribute('vertsize') || seg.getAttribute('textheight') || 'NaN');
+        const hp = parseInt(seg.getAttribute('horzpos') || '0');
+        if (Number.isFinite(vp)) py = y + vp;
+        if (Number.isFinite(vs) && vs > 0) ph = Math.min(vs, textH * 1.5);
+        if (Number.isFinite(hp)) px = x + hp;
+      }
+      // 글상자가 글자보다 훨씬 크면(가운데 정렬 등) 글자가 놓인 가로 범위를 추정
+      const segW = seg ? parseInt(seg.getAttribute('horzsize') || '0') : 0;
+      out.push({ kind: 'text', x: px, y: py, w: segW > 0 ? Math.min(segW, w) : w, h: ph, runs, size, boxW: w });
     });
   }
   for (const pic of desc(node, 'pic')) {

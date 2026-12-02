@@ -1,15 +1,15 @@
-# hwp2pdf — 한글 파일을 PDF로
+# doc-converter-kr — 한글·워드·PPT ↔ PDF 변환기
 
-한글(.hwp, .hwpx) 파일을 PDF로 바꿔 주는 무료 오픈소스 변환기입니다.
-한컴오피스가 없어도 되고, 파일을 남의 서버에 올리지 않습니다.
+한글(HWP)·워드·파워포인트·엑셀 파일을 PDF로, PDF를 한글·워드·파워포인트로 바꿔 주는 무료 오픈소스 변환기입니다.
+한컴오피스나 MS 오피스가 없어도 되고, **파일을 남의 서버에 올리지 않습니다.** 모든 변환이 내 브라우저(또는 내 휴대폰·PC) 안에서 일어나요.
 
 ## 어떤 걸 쓰면 되나요?
 
 | 이런 경우 | 쓰면 되는 것 | 준비할 것 |
 |---|---|---|
-| 그냥 빨리 PDF로 바꾸고 싶다 | **[웹 버전](https://rootu2231.github.io/doc-converter-kr/)** | 없음 (브라우저만) |
-| 휴대폰에서 카톡으로 받은 한글 파일을 바로 바꾸고 싶다 | **[안드로이드 앱](https://github.com/ROOTU2231/doc-converter-kr/releases/latest)** | APK 설치 |
-| PDF 안의 **글자를 복사하거나 검색**해야 한다 | **[PC용 변환기](#글자-검색이-되는-pdf가-필요하다면)** | PC에 Docker 설치 |
+| 대부분의 변환 (한글·워드·PPT ↔ PDF) | **[웹 버전](https://rootu2231.github.io/doc-converter-kr/)** | 없음 (브라우저만) |
+| 휴대폰에서 카톡으로 받은 한글 파일을 바로 PDF로 | **[안드로이드 앱](https://github.com/ROOTU2231/doc-converter-kr/releases/latest)** | APK 설치 |
+| 한글 파일을 **글자 검색이 되는** PDF로 | **[PC용 변환기](#한글-파일을-글자-검색이-되는-pdf로-바꾸려면)** | PC에 Docker 설치 |
 
 > **노트 앱에 넣고 필기하려는 거라면** 웹 버전이나 안드로이드 앱이면 충분해요.
 > 굿노트, 삼성노트, 노타빌리티 같은 앱에 PDF를 불러와서 그 위에 펜으로 필기할 수 있어요.
@@ -20,63 +20,64 @@
 
 👉 **https://rootu2231.github.io/doc-converter-kr/**
 
-1. 위 주소를 열어요. (PC, 휴대폰, 태블릿 모두 가능)
-2. 한글 파일을 끌어다 놓거나 눌러서 고르세요. 여러 개를 한 번에 골라도 돼요.
-3. 변환이 끝나면 **PDF 받기**를 누르세요.
+1. 위 주소를 열어요.
+2. 파일을 끌어다 놓거나 눌러서 고르세요. 여러 개를 한 번에 골라도 돼요.
+   - 한글·워드·PPT·엑셀 파일은 바로 PDF로 바뀌어요.
+   - PDF 파일은 **한글(HWP) / 한글(HWPX) / 워드 / 파워포인트** 중 원하는 형식을 눌러요.
+3. 변환이 끝나면 **받기**를 누르세요.
 
-- 처음 접속할 때 변환 엔진(약 30MB)을 한 번 내려받아요. 그다음부터는 빨라요.
-- 파일은 인터넷으로 올라가지 않아요. 내 브라우저 안에서만 변환돼요.
+### 무엇을 어떻게 바꾸나요?
+
+| 바꾸기 | 결과 | 되는 곳 |
+|---|---|---|
+| 한글(hwp, hwpx) → PDF | 모양 그대로. 쪽이 그림으로 들어가서 글자 검색은 안 돼요. | 모든 브라우저 |
+| 워드·PPT·엑셀 → PDF | 글자 그대로 들어가서 **검색·복사가 돼요.** | **PC의 Chrome·Edge·Firefox** |
+| PDF → 한글(hwp, hwpx) | 고칠 수 있는 한글 문서. "모양 그대로"(기본) 또는 "편집하기 쉽게"(문단으로 흐르게) | 모든 브라우저 |
+| PDF → 워드(docx) | 줄·문단·표·그림을 되살린 고칠 수 있는 문서. 복잡한 배치는 달라질 수 있어요. | 모든 브라우저 |
+| PDF → 파워포인트(pptx) | 쪽마다 슬라이드 한 장(그림). 보기·발표용이에요. | 모든 브라우저 |
+
+- 처음 쓸 때 변환 엔진을 한 번 내려받아요. 한글·PDF 변환은 약 30MB, 워드·PPT·엑셀 → PDF는 약 80MB예요. 그다음부터는 브라우저에 저장된 걸 써서 빨라요.
+- 워드·PPT·엑셀 → PDF는 메모리를 많이 써서 **휴대폰·아이폰(사파리)에서는 안 될 수 있어요.** PC에서 해 주세요.
+- 처음 접속할 때 페이지가 한 번 저절로 새로 고쳐질 수 있어요. (워드 변환 엔진을 쓰기 위한 준비라 정상이에요)
 
 ## 안드로이드 앱
 
 👉 **[최신 APK 받기](https://github.com/ROOTU2231/doc-converter-kr/releases/latest)** (Android 10 이상)
 
-1. 위 링크에서 `hwp2pdf-버전.apk` 파일을 받아 설치해요.
+1. 위 링크에서 `doc-converter-kr-버전.apk` 파일을 받아 설치해요.
    "출처를 알 수 없는 앱" 경고가 나오면 허용하고 설치하면 돼요.
 2. 앱에서 **한글 파일 선택**을 누르거나,
    카카오톡·파일 관리자에서 한글 파일을 **공유 → HWP→PDF**로 보내요.
 3. 변환된 PDF는 `다운로드/HWP2PDF` 폴더에 저장되고 바로 열려요.
 
-인터넷 연결이 없어도 동작해요.
-
-## 웹 버전과 앱의 PDF는 어떤 PDF인가요?
-
-각 페이지를 **고해상도 그림**으로 만들어 PDF에 넣어요.
-
-| | 웹 버전 / 앱 | PC용 변환기 |
-|---|---|---|
-| 화면으로 보기, 인쇄 | ✅ | ✅ |
-| 노트 앱에서 필기 | ✅ | ✅ |
-| 글자 복사·검색 | ❌ | ✅ |
-| 파일 크기 | 쪽당 약 400KB | 작음 |
-| 설치 | 필요 없음 | Docker 필요 |
+인터넷 연결이 없어도 동작해요. (앱은 지금 한글 → PDF만 지원해요. 다른 변환은 웹 버전을 써 주세요.)
 
 ---
 
-## 글자 검색이 되는 PDF가 필요하다면
+## 한글 파일을 글자 검색이 되는 PDF로 바꾸려면
 
-PDF에서 글자를 드래그해서 복사하거나, `Ctrl+F`로 단어를 찾아야 한다면 PC용 변환기를 쓰세요.
-PC용 변환기는 문서를 **글자 그대로** PDF로 만들어요.
+웹 버전과 앱은 한글 파일의 각 쪽을 **그림**으로 PDF에 넣어요. 보기·인쇄·필기는 잘 되지만, 글자를 복사하거나 `Ctrl+F`로 찾을 수는 없어요.
+글자 검색이 꼭 필요하면 PC용 변환기를 쓰세요. 한글 문서를 **글자 그대로** PDF로 만들어요. (워드·PPT·엑셀도 넣을 수 있어요)
 
-처음 하는 분도 따라 할 수 있게 순서대로 적었어요. 처음 한 번만 준비하면 그다음부터는 4단계만 하면 돼요.
+처음 하는 분도 따라 할 수 있게 순서대로 적었어요. 처음 한 번만 준비하면 그다음부터는 3·4단계만 하면 돼요.
 
 ### 1단계. Docker Desktop 설치 (처음 한 번)
 
 Docker는 "프로그램을 상자에 담아 그대로 실행해 주는 도구"예요. 복잡한 변환 프로그램(LibreOffice 등)을 하나하나 설치하지 않아도 되게 해 줘요.
 
 1. https://www.docker.com/products/docker-desktop/ 에서 내 컴퓨터(Windows / Mac)에 맞는 버전을 받아 설치해요.
-2. 설치가 끝나면 **Docker Desktop을 실행**해 두세요. 화면 아래(또는 위) 작업 표시줄에 고래 아이콘이 보이면 준비된 거예요.
+2. 설치가 끝나면 **Docker Desktop을 실행**해 두세요. 작업 표시줄에 고래 아이콘이 보이면 준비된 거예요.
 
 ### 2단계. 이 프로젝트 내려받기 (처음 한 번)
 
 1. 이 페이지 위쪽의 초록색 **Code** 버튼 → **Download ZIP**을 눌러요.
-2. 받은 ZIP 파일의 압축을 풀어요. (예: `바탕화면/hwp2pdf-main` 폴더)
+2. 받은 ZIP 파일의 압축을 풀어요. (예: `바탕화면/doc-converter-kr-main` 폴더)
 
 ### 3단계. 변환기 켜기
 
 1. 터미널을 열어요.
-   - **Windows:** 압축을 푼 `hwp2pdf-main` 폴더를 열고, 위쪽 주소창에 `cmd`라고 쓰고 Enter
-   - **Mac:** Finder에서 `hwp2pdf-main` 폴더를 오른쪽 클릭 → **폴더에서 새로운 터미널 열기**
+   - **Windows:** 압축을 푼 `doc-converter-kr-main` 폴더를 열고, 위쪽 주소창에 `cmd`라고 쓰고 Enter
+   - **Mac:** Finder에서 `doc-converter-kr-main` 폴더를 오른쪽 클릭 → **폴더에서 새로운 터미널 열기**
 2. 아래 명령을 그대로 붙여 넣고 Enter를 눌러요.
 
    ```bash
@@ -88,7 +89,7 @@ Docker는 "프로그램을 상자에 담아 그대로 실행해 주는 도구"�
 ### 4단계. 변환하기
 
 1. 브라우저에서 **http://localhost:8000** 을 열어요.
-2. 한글 파일을 끌어다 놓으면 글자 검색이 되는 PDF가 만들어져요.
+2. 파일을 끌어다 놓으면 글자 검색이 되는 PDF가 만들어져요.
 
 > `localhost`는 "내 컴퓨터"라는 뜻이에요. 파일은 내 컴퓨터 밖으로 나가지 않아요.
 
@@ -119,9 +120,11 @@ docker compose down
 
 ## 알려진 한계
 
-- **HWP 5.0(한글 2002 이후)과 HWPX를 지원**해요. 아주 오래된 HWP 3.0 문서는 결과가 좋지 않을 수 있어요.
-- 암호가 걸린 문서나 배포용 문서는 변환할 수 없어요.
-- 복잡한 표, 글상자, 수식, 한컴 전용 글꼴이 있는 문서는 한컴오피스에서 본 모양과 조금 다를 수 있어요.
+- 한글은 **HWP 5.0(한글 2002 이후)과 HWPX를 지원**해요. 아주 오래된 HWP 3.0 문서는 결과가 좋지 않을 수 있어요.
+- 암호가 걸린 문서나 한글 배포용 문서는 변환할 수 없어요.
+- 스캔한 PDF(사진처럼 찍힌 문서)는 글자를 읽지 않고 그림으로 옮겨요. (OCR 없음)
+- PDF → 워드·한글은 PDF에 남은 글자 위치로 문서를 다시 짜는 방식이라, 여러 단·복잡한 표·글상자가 많은 문서는 원본과 배치가 달라질 수 있어요.
+- 복잡한 표, 수식, 한컴 전용 글꼴이 있는 한글 문서는 한컴오피스에서 본 모양과 조금 다를 수 있어요.
 
 ---
 
@@ -144,31 +147,47 @@ docker compose down
 ### 구조
 
 ```
-웹 버전 (GitHub Pages) ─┐
-                        ├─ 브라우저 안에서 변환: rhwp (WebAssembly) → 페이지 그림 → PDF
-안드로이드 앱 ──────────┘     공통 코드: android/app/src/main/assets/web/convert.js
+웹 버전 (GitHub Pages, 브라우저 안에서 변환)
+├─ 한글 → PDF          rhwp (WebAssembly) → 쪽 그림 → PDF      web/../hwp-pdf.js (앱과 공용)
+├─ 워드·PPT·엑셀 → PDF  LibreOffice WebAssembly + 나눔글꼴      web/engine/office.js
+├─ PDF → 한글           rhwp PDF 가져오기 → HWP/HWPX 저장        web/engine/pdf-to.js
+├─ PDF → 워드           rhwp → HWPX → 좌표로 줄·문단 재구성 → DOCX web/engine/hwpx-to-docx.js
+└─ PDF → 파워포인트     rhwp → 쪽 그림 → 슬라이드 (pptxgenjs)    web/engine/pdf-to.js
 
-PC용 변환기 (Docker) ─── 서버에서 변환: LibreOffice + H2Orestart → 글자 그대로 PDF
+안드로이드 앱 ─ 한글 → PDF (rhwp, WebView)   android/app/src/main/assets/web/
+PC용 변환기   ─ 한글·오피스 → PDF (LibreOffice + H2Orestart, Docker)   server/
 ```
 
 | 폴더 | 내용 |
 |---|---|
-| `web/` | GitHub Pages 웹 화면 |
-| `android/` | 안드로이드 앱 (Kotlin). 변환 엔진은 `app/src/main/assets/web/` |
+| `web/` | 웹 화면(`index.html`, `app.js`), 변환 엔진(`engine/`), 사이트 빌드 스크립트(`build.sh`) |
+| `android/` | 안드로이드 앱 (Kotlin). 한글 엔진 `app/src/main/assets/web/hwp-pdf.js`는 웹과 공용 |
 | `server/` | PC용 변환기 (FastAPI + 웹 화면 `static/index.html`) |
-| `fonts/` | PC용 변환기에 추가로 설치할 글꼴 |
-| `tests/` | 실제 rhwp 엔진으로 샘플 문서를 변환하는 테스트 |
-| `.github/workflows/` | APK 빌드·릴리스, 웹 배포, Docker 이미지 배포 |
+| `tests/` | 실제 브라우저로 모든 변환을 시험하는 테스트, 렌더링 비교 도구 |
+| `.github/workflows/` | 웹 빌드·테스트·배포, APK 빌드·릴리스, Docker 이미지 배포 |
+
+### 웹 버전 빌드
+
+```bash
+web/build.sh _site                     # 엔진·글꼴을 내려받아 _site 에 사이트를 만든다 (나눔글꼴 필요: fonts-nanum)
+python3 -m http.server -d _site 8080   # http://localhost:8080
+```
+
+워드 변환 엔진은 SharedArrayBuffer 가 필요해서 페이지가 cross-origin isolated 여야 해요.
+GitHub Pages 는 헤더를 정할 수 없어서 [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker)로 처리해요.
+LibreOffice 엔진(약 250MB)은 gzip 으로 압축해 19MB 조각으로 나눠 올리고, 브라우저가 처음 한 번 받아 Cache Storage 에 보관해요.
 
 ### 자동 빌드·배포 (GitHub Actions)
 
-- **Android APK:** main에 푸시하면 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.2.2`)을 넣으면 Release까지 만들어 줘요.
-- **Web (GitHub Pages):** `web/` 이나 변환 엔진이 바뀌면 자동으로 다시 배포돼요.
+- **Web (GitHub Pages):** 사이트를 만들고, 헤드리스 Chromium 으로 모든 변환(한글·워드·PPT → PDF, PDF → HWP·HWPX·DOCX·PPTX)을 실제로 해 본 뒤 통과하면 배포해요.
+- **Android APK:** 실제 엔진으로 샘플 문서 변환 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.3.0`)을 넣으면 Release까지 만들어 줘요.
 - **Docker image:** PC용 변환기 이미지를 `ghcr.io/rootu2231/doc-converter-kr:latest` 로 올려요.
+- **Render comparison (dev):** 한컴 원본 PDF와 렌더링 결과를 나란히 비교하는 진단 도구예요.
 
-### rhwp 버전 올리기
+### 엔진 버전 올리기
 
-`android/app/build.gradle.kts` 의 `rhwpVersion` 만 바꾸면 앱과 웹이 함께 새 버전을 써요.
+- rhwp: `android/app/build.gradle.kts` 의 `rhwpVersion` (앱과 웹이 함께 씀)
+- LibreOffice WebAssembly·pptxgenjs·JSZip: `web/build.sh` 위쪽의 버전 변수
 
 ### PC용 변환기 API
 
@@ -185,23 +204,16 @@ curl -F "file=@문서.hwp" http://localhost:8000/api/convert -o 문서.pdf
 
 PC용 변환기를 인터넷에 공개하면 누구나 변환 요청을 보낼 수 있어요. 공개할 때는 인증이나 요청 제한을 걸어 주세요.
 
-### 앱 직접 빌드
-
-Android Studio에서 `android/` 폴더를 열거나, Gradle 8.10 이상으로:
-
-```bash
-cd android
-gradle assembleDebug
-```
-
-rhwp 엔진 파일은 빌드할 때 자동으로 내려받아요.
-
 ## 라이선스
 
-**GPL-3.0** — PC용 변환기가 쓰는 [H2Orestart](https://github.com/ebandal/H2Orestart)가 GPL-3.0-or-later 이기 때문이에요.
+이 프로젝트는 **GPL-3.0** 으로 배포해요. 함께 쓰는 구성 요소의 라이선스:
 
-## 감사
-
-- [rhwp](https://github.com/edwardkim/rhwp) — Rust + WebAssembly HWP/HWPX 렌더러 (MIT)
-- [H2Orestart](https://github.com/ebandal/H2Orestart) — LibreOffice용 HWP/HWPX 가져오기 필터
-- [LibreOffice](https://www.libreoffice.org/)
+| 구성 요소 | 용도 | 라이선스 |
+|---|---|---|
+| [rhwp](https://github.com/edwardkim/rhwp) | 한글 렌더링, PDF → 한글 | MIT |
+| [LibreOffice WebAssembly](https://github.com/matbeedotcom/libreoffice-document-converter) | 워드·PPT·엑셀 → PDF (웹) | MPL-2.0 |
+| [H2Orestart](https://github.com/ebandal/H2Orestart) + LibreOffice | PC용 변환기 | GPL-3.0-or-later / MPL-2.0 |
+| [PptxGenJS](https://github.com/gitbrent/PptxGenJS) | PDF → 파워포인트 | MIT |
+| [JSZip](https://github.com/Stuk/jszip) | 압축 파일 읽기·쓰기 | MIT |
+| [coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker) | GitHub Pages 격리 설정 | MIT |
+| 나눔글꼴 (NAVER) | 한글 글꼴 | SIL OFL 1.1 |
