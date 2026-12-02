@@ -7,8 +7,8 @@
 
 | 이런 경우 | 쓰면 되는 것 | 준비할 것 |
 |---|---|---|
-| 그냥 빨리 PDF로 바꾸고 싶다 | **[웹 버전](https://rootu2231.github.io/hwp2pdf/)** | 없음 (브라우저만) |
-| 휴대폰에서 카톡으로 받은 한글 파일을 바로 바꾸고 싶다 | **[안드로이드 앱](https://github.com/ROOTU2231/hwp2pdf/releases/latest)** | APK 설치 |
+| 그냥 빨리 PDF로 바꾸고 싶다 | **[웹 버전](https://rootu2231.github.io/doc-converter-kr/)** | 없음 (브라우저만) |
+| 휴대폰에서 카톡으로 받은 한글 파일을 바로 바꾸고 싶다 | **[안드로이드 앱](https://github.com/ROOTU2231/doc-converter-kr/releases/latest)** | APK 설치 |
 | PDF 안의 **글자를 복사하거나 검색**해야 한다 | **[PC용 변환기](#글자-검색이-되는-pdf가-필요하다면)** | PC에 Docker 설치 |
 
 > **노트 앱에 넣고 필기하려는 거라면** 웹 버전이나 안드로이드 앱이면 충분해요.
@@ -18,7 +18,7 @@
 
 ## 웹 버전
 
-👉 **https://rootu2231.github.io/hwp2pdf/**
+👉 **https://rootu2231.github.io/doc-converter-kr/**
 
 1. 위 주소를 열어요. (PC, 휴대폰, 태블릿 모두 가능)
 2. 한글 파일을 끌어다 놓거나 눌러서 고르세요. 여러 개를 한 번에 골라도 돼요.
@@ -29,7 +29,7 @@
 
 ## 안드로이드 앱
 
-👉 **[최신 APK 받기](https://github.com/ROOTU2231/hwp2pdf/releases/latest)** (Android 10 이상)
+👉 **[최신 APK 받기](https://github.com/ROOTU2231/doc-converter-kr/releases/latest)** (Android 10 이상)
 
 1. 위 링크에서 `hwp2pdf-버전.apk` 파일을 받아 설치해요.
    "출처를 알 수 없는 앱" 경고가 나오면 허용하고 설치하면 돼요.
@@ -129,8 +129,8 @@ docker compose down
 
 문제가 있거나 원하는 기능이 있으면 **GitHub 이슈**로 알려 주세요. (GitHub 계정이 필요해요)
 
-- 🐞 [버그 신고](https://github.com/ROOTU2231/hwp2pdf/issues/new?template=bug_report.yml) — 변환이 안 되거나 결과가 이상할 때
-- 💡 [기능 요청](https://github.com/ROOTU2231/hwp2pdf/issues/new?template=feature_request.yml) — 이런 기능이 있으면 좋겠을 때
+- 🐞 [버그 신고](https://github.com/ROOTU2231/doc-converter-kr/issues/new?template=bug_report.yml) — 변환이 안 되거나 결과가 이상할 때
+- 💡 [기능 요청](https://github.com/ROOTU2231/doc-converter-kr/issues/new?template=feature_request.yml) — 이런 기능이 있으면 좋겠을 때
 
 웹 버전 화면 아래쪽과 안드로이드 앱의 **문의 · 버그 신고** 버튼으로 들어가면 사용 환경(기기, 브라우저, 앱 버전)이 자동으로 채워져요.
 변환에 실패했다면 오류 메시지도 함께 들어가요.
@@ -164,7 +164,7 @@ PC용 변환기 (Docker) ─── 서버에서 변환: LibreOffice + H2Orestart
 
 - **Android APK:** main에 푸시하면 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.2.2`)을 넣으면 Release까지 만들어 줘요.
 - **Web (GitHub Pages):** `web/` 이나 변환 엔진이 바뀌면 자동으로 다시 배포돼요.
-- **Docker image:** PC용 변환기 이미지를 `ghcr.io/rootu2231/hwp2pdf:latest` 로 올려요.
+- **Docker image:** PC용 변환기 이미지를 `ghcr.io/rootu2231/doc-converter-kr:latest` 로 올려요.
 
 ### rhwp 버전 올리기
 

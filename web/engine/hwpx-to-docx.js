@@ -13,7 +13,7 @@ const kid = (el, name) => kids(el, name)[0];
 const desc = (el, name) => [...el.getElementsByTagNameNS('*', name)];
 
 const xmlEsc = (s) => s
-  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** HWPX 바이트 → DOCX 바이트 */
@@ -32,15 +32,36 @@ export async function hwpxToDocx(hwpxBytes) {
     .filter((p) => /^Contents\/section\d+\.xml$/.test(p))
     .sort((a, b) => parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
 
-  const ctx = { styles, manifest, zip, media: [], page: null };
+  const ctx = { styles, manifest, zip, media: [], page: null, bounds: null };
+
+  // 1단계: 구역(쪽)마다 일반 흐름 내용과 '위치가 고정된 개체'(글상자·그림·표)를 모은다.
+  //   PDF 에서 가져온 문서는 글이 낱말 단위 글상자로 흩어져 있는 경우가 많다.
+  const sections = [];
+  for (const path of sectionPaths) sections.push((await read(path)).documentElement);
+  // 글상자 속 글이 일반 문단 글보다 많으면 'PDF에서 온 문서'로 보고 좌표로 다시 짠다
+  const positioned = boxTextShare(sections) > 0.5;
+  const pages = [];
+  for (const sec of sections) pages.push(await collectSection(sec, ctx, positioned));
+
+  // 2단계: 좌표로 줄·문단을 다시 만든다(reflow).
+  if (positioned) ctx.bounds = textBounds(pages);
+
   const body = [];
-  for (const path of sectionPaths) {
-    const sec = (await read(path)).documentElement;
-    for (const p of kids(sec, 'p')) body.push(...(await paragraphBlocks(p, ctx)));
-  }
+  pages.forEach((pg, i) => {
+    const blocks = positioned ? [...pg.flow.filter(hasContent), ...reflowPage(pg.items, ctx)] : pg.flow;
+    if (positioned && i > 0 && blocks.length) blocks[0] = pageBreakBefore(blocks[0]);
+    body.push(...blocks);
+  });
   if (!body.length || !body[body.length - 1].startsWith('<w:p')) body.push('<w:p/>');
 
   return buildDocx(body.join(''), ctx);
+}
+
+const hasContent = (xml) => xml.includes('<w:r') || xml.startsWith('<w:tbl');
+
+function pageBreakBefore(block) {
+  if (block.startsWith('<w:p>')) return block.replace('<w:pPr>', '<w:pPr><w:pageBreakBefore/>');
+  return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' + block;
 }
 
 // ------------------------------------------------------------------ 글자·문단 모양
@@ -91,8 +112,8 @@ async function readManifest(zip, read) {
 
 // ------------------------------------------------------------------ 본문
 
-/** 한글 문단 하나 → 워드 블록(문단·표) 목록. 표는 문단을 나눠서 그 자리에 넣는다. */
-async function paragraphBlocks(p, ctx) {
+/** 한글 문단 하나 → 워드 블록(문단·표) 목록. 표는 문단을 나눠서 그 자리에 넣는다. skip 에 든 개체는 건너뛴다. */
+async function paragraphBlocks(p, ctx, skip = null) {
   const blocks = [];
   const pPr = ctx.styles.paras[p.getAttribute('paraPrIDRef')] || { align: 'left' };
   let runs = [];
@@ -106,6 +127,7 @@ async function paragraphBlocks(p, ctx) {
     const cs = ctx.styles.chars[run.getAttribute('charPrIDRef')] || {};
     for (const node of run.children) {
       const name = local(node);
+      if (skip?.has(node)) continue;
       if (name === 't') {
         sawContent = true;
         for (const part of node.childNodes) {
@@ -144,6 +166,240 @@ async function paragraphBlocks(p, ctx) {
   }
   flush(!blocks.length && !sawContent);   // 빈 문단도 줄 간격 유지를 위해 남긴다
   return blocks;
+}
+
+// ------------------------------------------------------------------ 위치 고정 개체 → 줄·문단 다시 만들기
+
+const isPositioned = (node) => {
+  const pos = kid(node, 'pos');
+  return !!pos && pos.getAttribute('treatAsChar') !== '1' && /^(PAPER|PAGE)$/.test(pos.getAttribute('vertRelTo') || '');
+};
+
+/** 위치 고정 글상자 속 글자 수 / 전체 글자 수 */
+function boxTextShare(sections) {
+  let box = 0, all = 0;
+  for (const sec of sections) {
+    for (const t of desc(sec, 't')) {
+      const n = t.textContent.trim().length;
+      all += n;
+      let el = t.parentElement, inBox = false;
+      while (el && el !== sec) {
+        if (local(el) === 'drawText') { const shape = el.parentElement; if (shape && isPositioned(shape)) inBox = true; break; }
+        if (local(el) === 'tbl') break;
+        el = el.parentElement;
+      }
+      if (inBox) box += n;
+    }
+  }
+  return all ? box / all : 0;
+}
+
+/** 구역 하나: { flow: 일반 블록들, items: 위치 고정 개체들 } */
+async function collectSection(sec, ctx, reflow) {
+  const flow = [], items = [];
+  if (!reflow) {
+    for (const p of kids(sec, 'p')) {
+      for (const run of kids(p, 'run')) for (const node of run.children) if (local(node) === 'secPr') ctx.page ??= pageSetup(node);
+      flow.push(...(await paragraphBlocks(p, ctx)));
+    }
+    return { flow, items };
+  }
+  for (const p of kids(sec, 'p')) {
+    const fixed = new Set();
+    for (const run of kids(p, 'run')) {
+      for (const node of run.children) {
+        if (local(node) === 'secPr') ctx.page ??= pageSetup(node);
+        else if (isPositioned(node)) fixed.add(node);
+      }
+    }
+    flow.push(...(await paragraphBlocks(p, ctx, fixed)));
+    for (const node of fixed) items.push(...(await positionedItems(node, ctx)));
+  }
+  return { flow, items };
+}
+
+/** 위치 고정 개체 하나 → 글 조각·그림·표 항목들 (좌표는 HWPUNIT, 종이 왼쪽 위 기준) */
+async function positionedItems(node, ctx) {
+  const pos = kid(node, 'pos');
+  const sz = kid(node, 'sz') || kid(node, 'curSz');
+  const pg = ctx.page;
+  let x = parseInt(pos.getAttribute('horzOffset') || '0');
+  let y = parseInt(pos.getAttribute('vertOffset') || '0');
+  if (pos.getAttribute('horzRelTo') === 'PAGE' && pg) x += pg.left * HWP_PER_TWIP;
+  if (pos.getAttribute('vertRelTo') === 'PAGE' && pg) y += pg.top * HWP_PER_TWIP;
+  const w = parseInt(sz?.getAttribute('width') || '0');
+  const h = parseInt(sz?.getAttribute('height') || '0');
+  const name = local(node);
+
+  if (name === 'tbl') return [{ kind: 'table', x, y, w, h, xml: await tableXml(node, ctx) }];
+
+  if (name === 'pic') {
+    // 아주 작은 조각(선·점)은 버린다
+    if (Math.max(w, h) < 1417 || Math.min(w, h) < 142) return [];
+    const drawing = await pictureXml(node, ctx);
+    return drawing ? [{ kind: 'image', x, y, w, h, drawing }] : [];
+  }
+
+  // 글상자·도형: 안의 문단마다 한 줄 조각으로
+  const out = [];
+  const sub = desc(node, 'drawText').map((dt) => kid(dt, 'subList')).find(Boolean);
+  if (sub) {
+    const paras = kids(sub, 'p');
+    paras.forEach((p, i) => {
+      const runs = textRuns(p, ctx);
+      if (!runs.some((r) => r.text?.trim())) return;
+      const size = Math.max(...runs.map((r) => r.cs.size || 10));
+      const lh = paras.length > 1 ? h / paras.length : h;
+      out.push({ kind: 'text', x, y: y + i * lh, w, h: lh, runs, size });
+    });
+  }
+  for (const pic of desc(node, 'pic')) {
+    const drawing = await pictureXml(pic, ctx);
+    if (drawing && Math.max(w, h) >= 1417) out.push({ kind: 'image', x, y, w, h, drawing });
+  }
+  return out;
+}
+
+/** 문단 안 글자들 → [{ text | br, cs }] */
+function textRuns(p, ctx) {
+  const runs = [];
+  for (const run of kids(p, 'run')) {
+    const cs = ctx.styles.chars[run.getAttribute('charPrIDRef')] || {};
+    for (const t of kids(run, 't')) {
+      for (const part of t.childNodes) {
+        if (part.nodeType === 3) runs.push({ text: part.nodeValue, cs });
+        else if (part.localName === 'tab' || part.localName === 'nbSpace' || part.localName === 'fwSpace') runs.push({ text: ' ', cs });
+      }
+    }
+  }
+  return runs;
+}
+
+/** 문서 전체 글줄의 왼쪽·오른쪽 끝 (워드 쪽 여백을 정하는 데 씀) */
+function textBounds(pages) {
+  const lefts = [], rights = [], tops = [];
+  for (const pg of pages) for (const it of pg.items) if (it.kind === 'text') { lefts.push(it.x); rights.push(it.x + it.w); tops.push(it.y); }
+  const q = (arr, f) => { if (!arr.length) return 0; const s = [...arr].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(f * s.length))]; };
+  const left = q(lefts, 0.03), right = q(rights, 0.97), top = q(tops, 0.02);
+  return { left, right, top, width: Math.max(1, right - left) };
+}
+
+/** 한 쪽의 위치 고정 항목들 → 워드 블록(문단·그림·표) */
+function reflowPage(items, ctx) {
+  const B = ctx.bounds;
+  // 1) 글 조각 → 줄: 세로로 겹치는 조각끼리 한 줄
+  const pieces = items.filter((i) => i.kind === 'text').sort((a, b) => a.y - b.y || a.x - b.x);
+  const lines = [];
+  for (const pc of pieces) {
+    const mid = pc.y + pc.h / 2;
+    const line = lines.find((l) => mid > l.top && mid < l.bottom && Math.abs((l.top + l.bottom) / 2 - mid) < Math.max(pc.h, l.bottom - l.top) * 0.5);
+    if (line) {
+      line.pieces.push(pc);
+      line.top = Math.min(line.top, pc.y); line.bottom = Math.max(line.bottom, pc.y + pc.h);
+    } else {
+      lines.push({ pieces: [pc], top: pc.y, bottom: pc.y + pc.h });
+    }
+  }
+  for (const l of lines) {
+    l.pieces.sort((a, b) => a.x - b.x);
+    l.left = l.pieces[0].x;
+    l.right = Math.max(...l.pieces.map((p) => p.x + p.w));
+    l.size = Math.max(...l.pieces.map((p) => p.size));
+    l.runs = [];
+    l.pieces.forEach((p, i) => {
+      if (i > 0) {
+        const prev = l.pieces[i - 1];
+        const gap = p.x - (prev.x + prev.w);
+        const lastText = l.runs[l.runs.length - 1]?.text || '';
+        if (gap > l.size * 100 * 0.15 && !/\s$/.test(lastText) && !/^\s/.test(p.runs[0]?.text || '')) l.runs.push({ text: ' ', cs: p.runs[0].cs });
+      }
+      l.runs.push(...p.runs);
+    });
+    const center = (l.left + l.right) / 2, mid = B.left + B.width / 2;
+    l.align = Math.abs(center - mid) < B.width * 0.03 && l.left > B.left + B.width * 0.08 ? 'center'
+      : (Math.abs(l.right - B.right) < B.width * 0.015 && l.left > mid ? 'right' : 'left');
+  }
+
+  // 2) 줄·그림·표를 위에서 아래로
+  const blocks = [
+    ...lines.map((l) => ({ ...l, kind: 'line' })),
+    ...items.filter((i) => i.kind !== 'text').map((i) => ({ ...i, top: i.y, bottom: i.y + i.h, left: i.x })),
+  ].sort((a, b) => a.top - b.top || a.left - b.left);
+
+  // 3) 이어지는 줄은 한 문단으로
+  const out = [];
+  let para = null;
+  let lastBottom = B.top;
+  const flush = () => { if (para) out.push(paraXmlFrom(para, B)); para = null; };
+  for (const b of blocks) {
+    const gapBefore = Math.max(0, b.top - lastBottom);
+    if (b.kind !== 'line') {
+      flush();
+      const before = Math.min(Math.round(gapBefore / HWP_PER_TWIP), 1400);
+      if (b.kind === 'image') {
+        const ind = Math.max(0, Math.round((b.left - B.left) / HWP_PER_TWIP));
+        out.push(`<w:p><w:pPr><w:spacing w:before="${before}" w:after="0"/><w:ind w:left="${ind}"/></w:pPr><w:r>${b.drawing}</w:r></w:p>`);
+      } else {
+        out.push(b.xml);
+      }
+      lastBottom = Math.max(lastBottom, b.bottom);
+      continue;
+    }
+    const charW = b.size * 100;
+    if (para) {
+      const prev = para.lines[para.lines.length - 1];
+      const lh = prev.bottom - prev.top;
+      const gap = b.top - prev.bottom;
+      const prevFull = prev.right > B.right - 3 * charW;
+      const ref = para.lines.length > 1 ? para.lines[1].left : null;
+      const sameLeft = ref !== null ? Math.abs(b.left - ref) < 1.5 * charW
+        : (b.left >= para.lines[0].left - 1.5 * charW && b.left - para.lines[0].left < 6 * charW);
+      if (gap < lh * 0.9 && prevFull && sameLeft && prev.align === 'left' && b.align !== 'center') {
+        para.lines.push(b);
+        lastBottom = b.bottom;
+        continue;
+      }
+    }
+    flush();
+    para = { lines: [b], before: Math.min(Math.round(gapBefore / HWP_PER_TWIP), 1400) };
+    lastBottom = b.bottom;
+  }
+  flush();
+  return out;
+}
+
+function paraXmlFrom(para, B) {
+  const first = para.lines[0];
+  const rest = para.lines[1];
+  const align = first.align;
+  let ind = '';
+  if (align === 'left') {
+    const firstLeft = Math.max(0, Math.round((first.left - B.left) / HWP_PER_TWIP));
+    if (rest) {
+      const restLeft = Math.max(0, Math.round((rest.left - B.left) / HWP_PER_TWIP));
+      ind = firstLeft < restLeft ? `<w:ind w:left="${restLeft}" w:hanging="${restLeft - firstLeft}"/>`
+        : `<w:ind w:left="${restLeft}" w:firstLine="${firstLeft - restLeft}"/>`;
+    } else if (firstLeft > 0) {
+      ind = `<w:ind w:left="${firstLeft}"/>`;
+    }
+  }
+  const runs = [];
+  para.lines.forEach((l, i) => {
+    if (i > 0) {
+      const prevText = runs[runs.length - 1]?.text || '';
+      if (!/[\s-]$/.test(prevText)) runs.push({ text: ' ', cs: l.runs[0]?.cs || {} });
+    }
+    runs.push(...l.runs);
+  });
+  // 같은 모양이 이어지는 조각은 하나로 합친다
+  const merged = [];
+  for (const r of runs) {
+    const last = merged[merged.length - 1];
+    if (last && last.cs === r.cs) last.text += r.text; else merged.push({ ...r });
+  }
+  const jc = align !== 'left' ? `<w:jc w:val="${align}"/>` : '';
+  return `<w:p><w:pPr><w:spacing w:before="${para.before}" w:after="0"/>${ind}${jc}</w:pPr>` +
+    merged.map((r) => runXml(r.cs, `<w:t xml:space="preserve">${xmlEsc(r.text)}</w:t>`)).join('') + '</w:p>';
 }
 
 function paragraphXml(pPr, runs) {
@@ -290,7 +546,13 @@ async function pictureXml(pic, ctx) {
 // ------------------------------------------------------------------ DOCX 묶기
 
 async function buildDocx(bodyXml, ctx) {
-  const pg = ctx.page || { w: 11906, h: 16838, top: 1134, bottom: 850, left: 1701, right: 1701, header: 850, footer: 850 };
+  const pg = { ...(ctx.page || { w: 11906, h: 16838, top: 1134, bottom: 850, left: 1701, right: 1701, header: 850, footer: 850 }) };
+  if (ctx.bounds) {
+    // 다시 만든 문단의 들여쓰기 기준 = 글줄의 왼쪽 끝 → 쪽 여백을 거기에 맞춘다
+    pg.left = Math.max(360, Math.round(ctx.bounds.left / HWP_PER_TWIP));
+    pg.right = Math.max(360, pg.w - Math.round(ctx.bounds.right / HWP_PER_TWIP) - 60);
+    pg.top = Math.max(360, Math.min(pg.top, Math.round(ctx.bounds.top / HWP_PER_TWIP)));
+  }
   const orient = pg.w > pg.h ? ' w:orient="landscape"' : '';
   const sectPr = `<w:sectPr><w:pgSz w:w="${pg.w}" w:h="${pg.h}"${orient}/>` +
     `<w:pgMar w:top="${pg.top}" w:right="${pg.right}" w:bottom="${pg.bottom}" w:left="${pg.left}" ` +

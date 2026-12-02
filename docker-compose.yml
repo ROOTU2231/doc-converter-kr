@@ -1,7 +1,7 @@
 services:
-  hwp2pdf:
+  doc-converter-kr:
     build: .
-    image: hwp2pdf
+    image: doc-converter-kr
     ports:
       - "8000:8000"
     environment:

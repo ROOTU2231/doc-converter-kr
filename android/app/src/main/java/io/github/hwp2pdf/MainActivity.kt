@@ -347,6 +347,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK = 1
         private const val HOST = "appassets.androidplatform.net"
-        private const val REPO = "https://github.com/ROOTU2231/hwp2pdf"
+        private const val REPO = "https://github.com/ROOTU2231/doc-converter-kr"
     }
 }

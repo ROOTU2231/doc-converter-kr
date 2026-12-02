@@ -1,4 +1,4 @@
-# HWP/HWPX → PDF 변환 서버 (웹 화면 포함)
+# PC용 변환기: 한글·워드·PPT·엑셀 → 글자 검색이 되는 PDF (웹 화면 포함)
 # Debian trixie 에는 H2Orestart 가 libreoffice-h2orestart 패키지로 들어 있다.
 FROM debian:trixie-slim
 
@@ -7,7 +7,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libreoffice-writer-nogui \
+        libreoffice-writer-nogui libreoffice-impress-nogui libreoffice-calc-nogui \
         libreoffice-h2orestart \
         default-jre-headless \
         fonts-nanum fonts-nanum-extra fonts-noto-cjk \

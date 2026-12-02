@@ -1,4 +1,4 @@
-"""HWP/HWPX → PDF 변환 서버.
+"""PC용 변환기: 한글·워드·PPT·엑셀 → PDF (글자 검색이 되는 PDF).
 
 LibreOffice(headless) + H2Orestart 확장으로 변환한다.
 웹 화면(static/)과 안드로이드 앱이 모두 POST /api/convert 를 사용한다.
@@ -21,13 +21,13 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-ALLOWED_EXT = {".hwp", ".hwpx"}
+ALLOWED_EXT = {".hwp", ".hwpx", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx", ".odt", ".odp", ".ods", ".rtf"}
 MAX_BYTES = int(os.getenv("MAX_UPLOAD_MB", "50")) * 1024 * 1024
 TIMEOUT_SEC = int(os.getenv("CONVERT_TIMEOUT_SEC", "120"))
 MAX_PARALLEL = int(os.getenv("MAX_PARALLEL", "2"))
 SOFFICE = os.getenv("SOFFICE_BIN", "soffice")
 
-app = FastAPI(title="hwp2pdf")
+app = FastAPI(title="doc-converter-kr")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
@@ -90,9 +90,9 @@ async def convert(file: UploadFile = File(...)) -> Response:
     name = file.filename or "document.hwp"
     ext = Path(name).suffix.lower()
     if ext not in ALLOWED_EXT:
-        raise HTTPException(415, "hwp 또는 hwpx 파일만 변환할 수 있어요.")
+        raise HTTPException(415, "한글·워드·PPT·엑셀 파일만 변환할 수 있어요.")
 
-    workdir = Path(tempfile.mkdtemp(prefix="hwp2pdf-"))
+    workdir = Path(tempfile.mkdtemp(prefix="docconv-"))
     cleanup = BackgroundTask(shutil.rmtree, workdir, ignore_errors=True)
     try:
         # 업로드 파일은 임의 이름으로 저장 (사용자 파일명은 다운로드 이름에만 사용)

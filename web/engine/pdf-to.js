@@ -2,7 +2,7 @@
 //
 // - HWP/HWPX: rhwp 의 PDF 가져오기로 한글 문서를 만든다.
 //     layout 'fidelity' = 원본 모양 그대로(글상자 배치), 'editable' = 문단으로 흐르게(고치기 쉬움)
-// - DOCX: rhwp 로 '편집하기 쉬운' 한글 문서(HWPX)를 만든 뒤 그 구조를 워드 문서로 옮긴다.
+// - DOCX: rhwp 로 한글 문서(HWPX, 쪽마다 구역)를 만든 뒤, 글상자 좌표로 줄·문단을 다시 짜서 워드 문서로 옮긴다.
 // - PPTX: 각 쪽을 고해상도 그림으로 만들어 슬라이드 한 장씩 넣는다.
 
 import { initEngine, HwpDocument, renderPageImage, errText } from './hwp-pdf.js';
@@ -39,7 +39,7 @@ export async function pdfToDocx(bytes) {
   await initEngine();
   await loadScript(JSZIP);
   const { hwpxToDocx } = await import('./hwpx-to-docx.js');
-  const doc = importPdf(bytes, 'editable');
+  const doc = importPdf(bytes, 'fidelity');   // 쪽마다 구역이 나뉘어 좌표를 쪽별로 다룰 수 있다
   let hwpx;
   try {
     hwpx = doc.exportHwpx();

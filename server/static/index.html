@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HWP → PDF 변환기</title>
+<title>PC용 문서 변환기 (글자 검색 PDF)</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; --line:#e5e7eb; }
   @media (prefers-color-scheme: dark) {
@@ -32,11 +32,11 @@
 </head>
 <body>
 <main>
-  <h1>HWP → PDF 변환기</h1>
-  <p class="sub">한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 여러 개를 한 번에 올려도 돼요.</p>
+  <h1>PC용 문서 변환기</h1>
+  <p class="sub">한글·워드·PPT·엑셀 파일을 글자 검색이 되는 PDF로 바꿔요. 여러 개를 한 번에 올려도 돼요.</p>
 
   <label id="drop">
-    <input id="pick" type="file" accept=".hwp,.hwpx" multiple hidden>
+    <input id="pick" type="file" accept=".hwp,.hwpx,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.odt,.odp,.ods,.rtf" multiple hidden>
     <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
     <span>파일당 최대 50MB · 변환이 끝나면 서버에서 바로 지워져요</span>
   </label>
@@ -71,7 +71,7 @@ async function convert(file) {
   const state = document.createElement('span'); state.className = 'state'; state.textContent = '변환 중…';
   li.append(name, state); list.prepend(li);
 
-  if (!/\.(hwpx?)$/i.test(file.name)) { fail(li, state, 'hwp/hwpx 파일만 가능해요'); return; }
+  if (!/\.(hwpx?|docx?|pptx?|xlsx?|odt|odp|ods|rtf)$/i.test(file.name)) { fail(li, state, '한글·워드·PPT·엑셀 파일만 가능해요'); return; }
 
   const body = new FormData(); body.append('file', file);
   try {
@@ -84,7 +84,7 @@ async function convert(file) {
     const blob = await res.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = file.name.replace(/\.hwpx?$/i, '') + '.pdf';
+    a.download = file.name.replace(/\.[^.]+$/, '') + '.pdf';
     a.textContent = 'PDF 받기';
     li.classList.add('ok'); state.textContent = '완료'; li.append(a);
   } catch (e) {
