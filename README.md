@@ -60,7 +60,7 @@ curl -F "file=@문서.hwp" http://localhost:8000/api/convert -o 문서.pdf
 ## 2. 안드로이드 앱
 
 ### APK 받기
-- `v0.1.0` 같은 태그를 푸시하면 Actions가 APK를 빌드해서 **Releases** 에 올립니다.
+- GitHub에서 새 **Release**(예: `v0.1.0`)를 만들면 Actions가 APK를 빌드해서 그 Release에 첨부합니다.
 - main 브랜치에 푸시할 때마다 Actions 탭의 **Artifacts** 에서도 받을 수 있어요.
 
 ### 사용법

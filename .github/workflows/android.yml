@@ -4,13 +4,14 @@ on:
   push:
     branches: [main]
     paths: ["android/**", ".github/workflows/android.yml"]
-    tags: ["v*"]
+  release:
+    types: [published]   # GitHub 에서 Release 를 만들면 APK 를 빌드해 첨부
   pull_request:
     paths: ["android/**"]
   workflow_dispatch:
 
 permissions:
-  contents: write   # 태그 푸시 시 Release 에 APK 첨부
+  contents: write   # Release 에 APK 첨부
 
 jobs:
   build:
@@ -35,7 +36,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          VERSION="${GITHUB_REF_NAME//\//-}"
+          VERSION="${GITHUB_REF_NAME//\//-}"   # 예: v0.1.0, main
           cp app/build/outputs/apk/debug/app-debug.apk "../hwp2pdf-${VERSION}.apk"
 
       - uses: actions/upload-artifact@v4
