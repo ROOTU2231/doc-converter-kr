@@ -1,101 +1,193 @@
-# hwp2pdf
+# hwp2pdf — 한글 파일을 PDF로
 
 한글(.hwp, .hwpx) 파일을 PDF로 바꿔 주는 무료 오픈소스 변환기입니다.
-**웹 버전**과 **안드로이드 앱(APK)** 을 함께 제공합니다.
+한컴오피스가 없어도 되고, 파일을 남의 서버에 올리지 않습니다.
 
-- 한컴오피스 없이 변환
-- 여러 파일 한 번에 변환 (웹)
-- 안드로이드 앱은 **서버 없이 휴대폰 안에서 바로 변환** (인터넷 불필요)
-- 카카오톡·파일 관리자에서 "공유" 또는 "다른 앱으로 열기"로 바로 변환 (안드로이드)
-- 문서가 외부 서비스로 나가지 않음
+## 어떤 걸 쓰면 되나요?
 
-## 구조
+| 이런 경우 | 쓰면 되는 것 | 준비할 것 |
+|---|---|---|
+| 그냥 빨리 PDF로 바꾸고 싶다 | **[웹 버전](https://rootu2231.github.io/hwp2pdf/)** | 없음 (브라우저만) |
+| 휴대폰에서 카톡으로 받은 한글 파일을 바로 바꾸고 싶다 | **[안드로이드 앱](https://github.com/ROOTU2231/hwp2pdf/releases/latest)** | APK 설치 |
+| PDF 안의 **글자를 복사하거나 검색**해야 한다 | **[PC용 변환기](#글자-검색이-되는-pdf가-필요하다면)** | PC에 Docker 설치 |
+
+> **노트 앱에 넣고 필기하려는 거라면** 웹 버전이나 안드로이드 앱이면 충분해요.
+> 굿노트, 삼성노트, 노타빌리티 같은 앱에 PDF를 불러와서 그 위에 펜으로 필기할 수 있어요.
+
+---
+
+## 웹 버전
+
+👉 **https://rootu2231.github.io/hwp2pdf/**
+
+1. 위 주소를 열어요. (PC, 휴대폰, 태블릿 모두 가능)
+2. 한글 파일을 끌어다 놓거나 눌러서 고르세요. 여러 개를 한 번에 골라도 돼요.
+3. 변환이 끝나면 **PDF 받기**를 누르세요.
+
+- 처음 접속할 때 변환 엔진(약 30MB)을 한 번 내려받아요. 그다음부터는 빨라요.
+- 파일은 인터넷으로 올라가지 않아요. 내 브라우저 안에서만 변환돼요.
+
+## 안드로이드 앱
+
+👉 **[최신 APK 받기](https://github.com/ROOTU2231/hwp2pdf/releases/latest)** (Android 10 이상)
+
+1. 위 링크에서 `hwp2pdf-버전.apk` 파일을 받아 설치해요.
+   "출처를 알 수 없는 앱" 경고가 나오면 허용하고 설치하면 돼요.
+2. 앱에서 **한글 파일 선택**을 누르거나,
+   카카오톡·파일 관리자에서 한글 파일을 **공유 → HWP→PDF**로 보내요.
+3. 변환된 PDF는 `다운로드/HWP2PDF` 폴더에 저장되고 바로 열려요.
+
+인터넷 연결이 없어도 동작해요.
+
+## 웹 버전과 앱의 PDF는 어떤 PDF인가요?
+
+각 페이지를 **고해상도 그림**으로 만들어 PDF에 넣어요.
+
+| | 웹 버전 / 앱 | PC용 변환기 |
+|---|---|---|
+| 화면으로 보기, 인쇄 | ✅ | ✅ |
+| 노트 앱에서 필기 | ✅ | ✅ |
+| 글자 복사·검색 | ❌ | ✅ |
+| 파일 크기 | 쪽당 약 400KB | 작음 |
+| 설치 | 필요 없음 | Docker 필요 |
+
+---
+
+## 글자 검색이 되는 PDF가 필요하다면
+
+PDF에서 글자를 드래그해서 복사하거나, `Ctrl+F`로 단어를 찾아야 한다면 PC용 변환기를 쓰세요.
+PC용 변환기는 문서를 **글자 그대로** PDF로 만들어요.
+
+처음 하는 분도 따라 할 수 있게 순서대로 적었어요. 처음 한 번만 준비하면 그다음부터는 4단계만 하면 돼요.
+
+### 1단계. Docker Desktop 설치 (처음 한 번)
+
+Docker는 "프로그램을 상자에 담아 그대로 실행해 주는 도구"예요. 복잡한 변환 프로그램(LibreOffice 등)을 하나하나 설치하지 않아도 되게 해 줘요.
+
+1. https://www.docker.com/products/docker-desktop/ 에서 내 컴퓨터(Windows / Mac)에 맞는 버전을 받아 설치해요.
+2. 설치가 끝나면 **Docker Desktop을 실행**해 두세요. 화면 아래(또는 위) 작업 표시줄에 고래 아이콘이 보이면 준비된 거예요.
+
+### 2단계. 이 프로젝트 내려받기 (처음 한 번)
+
+1. 이 페이지 위쪽의 초록색 **Code** 버튼 → **Download ZIP**을 눌러요.
+2. 받은 ZIP 파일의 압축을 풀어요. (예: `바탕화면/hwp2pdf-main` 폴더)
+
+### 3단계. 변환기 켜기
+
+1. 터미널을 열어요.
+   - **Windows:** 압축을 푼 `hwp2pdf-main` 폴더를 열고, 위쪽 주소창에 `cmd`라고 쓰고 Enter
+   - **Mac:** Finder에서 `hwp2pdf-main` 폴더를 오른쪽 클릭 → **폴더에서 새로운 터미널 열기**
+2. 아래 명령을 그대로 붙여 넣고 Enter를 눌러요.
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   처음에는 필요한 프로그램을 내려받느라 **5~10분** 정도 걸려요. 다음부터는 몇 초면 켜져요.
+
+### 4단계. 변환하기
+
+1. 브라우저에서 **http://localhost:8000** 을 열어요.
+2. 한글 파일을 끌어다 놓으면 글자 검색이 되는 PDF가 만들어져요.
+
+> `localhost`는 "내 컴퓨터"라는 뜻이에요. 파일은 내 컴퓨터 밖으로 나가지 않아요.
+
+### 다 쓰고 끄기
+
+3단계에서 연 터미널에서:
+
+```bash
+docker compose down
+```
+
+다음에 쓸 때는 Docker Desktop을 켜고 3단계의 `docker compose up -d` 만 하면 돼요.
+
+### 잘 안 될 때
+
+| 증상 | 해결 |
+|---|---|
+| `docker: command not found` 또는 `'docker'은(는) ... 아닙니다` | Docker Desktop이 설치·실행되어 있는지 확인하세요. 설치 후 터미널을 새로 열어야 해요. |
+| `Cannot connect to the Docker daemon` | Docker Desktop을 실행해 두세요. 고래 아이콘이 보일 때까지 기다리세요. |
+| `localhost:8000`이 안 열려요 | 처음 실행이면 아직 준비 중일 수 있어요. 1~2분 뒤 새로 고침해 보세요. |
+| 글자 모양이 원본과 달라요 | 한컴 글꼴(함초롬 등)이 없어서 비슷한 글꼴로 바뀐 거예요. 아래 "글꼴 추가"를 참고하세요. |
+
+### 글꼴 추가 (선택)
+
+배포가 허용된 글꼴 파일(.ttf, .otf)을 `fonts/` 폴더에 넣고 3단계 명령을 다시 실행하면 원본과 더 비슷해져요.
+
+---
+
+## 알려진 한계
+
+- **HWP 5.0(한글 2002 이후)과 HWPX를 지원**해요. 아주 오래된 HWP 3.0 문서는 결과가 좋지 않을 수 있어요.
+- 암호가 걸린 문서나 배포용 문서는 변환할 수 없어요.
+- 복잡한 표, 글상자, 수식, 한컴 전용 글꼴이 있는 문서는 한컴오피스에서 본 모양과 조금 다를 수 있어요.
+
+---
+
+## 개발자용 정보
+
+### 구조
 
 ```
-웹 브라우저 ──▶ 변환 서버 (Docker)       LibreOffice + H2Orestart
+웹 버전 (GitHub Pages) ─┐
+                        ├─ 브라우저 안에서 변환: rhwp (WebAssembly) → 페이지 그림 → PDF
+안드로이드 앱 ──────────┘     공통 코드: android/app/src/main/assets/web/convert.js
 
-안드로이드 앱 ─ 휴대폰 안에서 변환         rhwp (WebAssembly) → 페이지 이미지 → PDF
+PC용 변환기 (Docker) ─── 서버에서 변환: LibreOffice + H2Orestart → 글자 그대로 PDF
 ```
 
 | 폴더 | 내용 |
 |---|---|
-| `server/` | FastAPI 변환 서버와 웹 화면 (`static/index.html`) |
+| `web/` | GitHub Pages 웹 화면 |
 | `android/` | 안드로이드 앱 (Kotlin). 변환 엔진은 `app/src/main/assets/web/` |
-| `fonts/` | 추가로 설치할 글꼴 (선택) |
-| `.github/workflows/` | APK 자동 빌드, Docker 이미지 자동 배포 |
+| `server/` | PC용 변환기 (FastAPI + 웹 화면 `static/index.html`) |
+| `fonts/` | PC용 변환기에 추가로 설치할 글꼴 |
+| `tests/` | 실제 rhwp 엔진으로 샘플 문서를 변환하는 테스트 |
+| `.github/workflows/` | APK 빌드·릴리스, 웹 배포, Docker 이미지 배포 |
 
-## 1. 서버 + 웹 버전 실행
+### 자동 빌드·배포 (GitHub Actions)
 
-Docker가 있으면 한 줄이면 됩니다.
+- **Android APK:** main에 푸시하면 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.3.0`)을 넣으면 Release까지 만들어 줘요.
+- **Web (GitHub Pages):** `web/` 이나 변환 엔진이 바뀌면 자동으로 다시 배포돼요.
+- **Docker image:** PC용 변환기 이미지를 `ghcr.io/rootu2231/hwp2pdf:latest` 로 올려요.
+
+### rhwp 버전 올리기
+
+`android/app/build.gradle.kts` 의 `rhwpVersion` 만 바꾸면 앱과 웹이 함께 새 버전을 써요.
+
+### PC용 변환기 API
 
 ```bash
-docker compose up -d --build
+curl -F "file=@문서.hwp" http://localhost:8000/api/convert -o 문서.pdf
 ```
 
-브라우저에서 `http://localhost:8000` 을 열면 웹 버전이 나옵니다.
-
-GitHub에 올린 뒤에는 Actions가 만든 이미지를 바로 쓸 수도 있어요.
-
-```bash
-docker run -d -p 8000:8000 ghcr.io/<내-아이디>/hwp2pdf:latest
-```
-
-### 설정 (환경 변수)
-
-| 이름 | 기본값 | 설명 |
+| 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `MAX_UPLOAD_MB` | 50 | 파일당 최대 크기 |
 | `CONVERT_TIMEOUT_SEC` | 120 | 변환 제한 시간 |
 | `MAX_PARALLEL` | 2 | 동시에 변환할 파일 수 |
 | `CORS_ORIGINS` | `*` | 다른 도메인에서 API를 부를 때 허용할 주소 |
 
-### API
+PC용 변환기를 인터넷에 공개하면 누구나 변환 요청을 보낼 수 있어요. 공개할 때는 인증이나 요청 제한을 걸어 주세요.
 
-```bash
-curl -F "file=@문서.hwp" http://localhost:8000/api/convert -o 문서.pdf
-```
+### 앱 직접 빌드
 
-## 2. 안드로이드 앱
-
-### APK 받기
-- **Releases** 페이지에서 최신 APK를 받을 수 있어요.
-- 새 버전을 낼 때: Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.2.0`)을 넣으면 APK를 빌드해 Release까지 만들어 줍니다. GitHub에서 Release를 직접 만들어도 APK가 자동으로 붙어요.
-- main 브랜치에 푸시할 때마다 Actions 탭의 **Artifacts** 에서도 받을 수 있어요.
-
-### 사용법
-1. **한글 파일 선택**을 누르거나, 다른 앱에서 hwp 파일을 이 앱으로 공유합니다.
-2. 휴대폰 안에서 바로 변환되고, PDF는 `다운로드/HWP2PDF` 폴더에 저장된 뒤 열립니다.
-
-서버 설정이 필요 없고 인터넷이 없어도 동작합니다.
-
-### 동작 방식
-앱 안의 보이지 않는 WebView에서 [rhwp](https://github.com/edwardkim/rhwp)(Rust + WebAssembly, MIT)가 각 페이지를 그리고,
-그 결과를 고해상도 이미지로 만들어 PDF로 묶습니다. WebView의 외부 네트워크 요청은 앱 코드에서 모두 차단합니다.
-rhwp 엔진 파일은 빌드할 때 Gradle이 자동으로 내려받습니다 (`app/build.gradle.kts`의 `rhwpVersion`).
-
-### 직접 빌드
-Android Studio에서 `android/` 폴더를 열거나, Gradle 8.10 이상이 설치되어 있다면:
+Android Studio에서 `android/` 폴더를 열거나, Gradle 8.10 이상으로:
 
 ```bash
 cd android
 gradle assembleDebug
 ```
 
-## 알려진 한계
-
-- **HWP 5.0(한글 2002 이후)과 HWPX만 지원**합니다. 아주 오래된 HWP 3.0 문서는 결과가 좋지 않을 수 있어요.
-- 한컴오피스에서 직접 PDF로 저장한 것과 100% 같지는 않습니다. 특히 복잡한 표, 글상자, 수식, 한컴 전용 글꼴이 있는 문서는 레이아웃이 달라질 수 있어요.
-  → 함초롬 등 글꼴을 `fonts/` 폴더에 넣고 다시 빌드하면 많이 좋아집니다.
-- 안드로이드 앱의 PDF는 페이지를 이미지로 담기 때문에 **글자 선택·검색이 되지 않습니다.** 대신 화면에 보이는 모양 그대로 나옵니다.
-- 안드로이드 앱은 rhwp 렌더러를 쓰므로 서버(LibreOffice) 결과와 모양이 조금 다를 수 있어요.
-- 공개 인터넷에 서버를 열 경우 누구나 변환 요청을 보낼 수 있습니다. 필요하면 리버스 프록시에서 인증이나 요청 제한을 걸어 주세요.
+rhwp 엔진 파일은 빌드할 때 자동으로 내려받아요.
 
 ## 라이선스
 
-이 프로젝트는 **GPL-3.0** 으로 배포합니다. 변환 엔진인 [H2Orestart](https://github.com/ebandal/H2Orestart)가 GPL-3.0-or-later 이기 때문입니다.
+**GPL-3.0** — PC용 변환기가 쓰는 [H2Orestart](https://github.com/ebandal/H2Orestart)가 GPL-3.0-or-later 이기 때문이에요.
 
 ## 감사
 
+- [rhwp](https://github.com/edwardkim/rhwp) — Rust + WebAssembly HWP/HWPX 렌더러 (MIT)
 - [H2Orestart](https://github.com/ebandal/H2Orestart) — LibreOffice용 HWP/HWPX 가져오기 필터
 - [LibreOffice](https://www.libreoffice.org/)
-- [rhwp](https://github.com/edwardkim/rhwp) — Rust + WebAssembly HWP/HWPX 렌더러 (MIT)

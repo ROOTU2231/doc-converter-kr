@@ -1,0 +1,53 @@
+name: Web (GitHub Pages)
+
+# web/index.html + 앱과 같은 변환 엔진(convert.js, rhwp)을 GitHub Pages 로 배포한다.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "android/app/src/main/assets/web/**"
+      - "android/app/build.gradle.kts"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build site
+        run: |
+          # 앱과 같은 rhwp 버전을 사용 (android/app/build.gradle.kts 의 rhwpVersion)
+          VERSION=$(grep -oP 'val rhwpVersion = "\K[^"]+' android/app/build.gradle.kts)
+          echo "rhwp $VERSION"
+          mkdir -p _site/vendor
+          cp web/index.html _site/
+          cp android/app/src/main/assets/web/convert.js _site/
+          for f in rhwp.js rhwp_bg.wasm; do
+            curl -fsSL -o "_site/vendor/$f" "https://cdn.jsdelivr.net/npm/@rhwp/core@$VERSION/$f"
+          done
+          touch _site/.nojekyll
+          ls -la _site _site/vendor
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

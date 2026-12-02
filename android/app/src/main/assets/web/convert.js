@@ -1,9 +1,10 @@
-// 휴대폰 안에서 HWP/HWPX → PDF 변환 (서버 없음)
+// 브라우저 안에서 HWP/HWPX → PDF 변환 (서버 없음)
+// 안드로이드 앱과 GitHub Pages 웹 버전이 이 파일을 함께 쓴다.
 //
-// 1. 앱(Kotlin)이 고른 파일을 /input 주소로 넘겨 준다.
+// 1. 파일 내용을 받는다. (앱: /input 주소, 웹: 사용자가 고른 파일)
 // 2. rhwp(WebAssembly)로 각 페이지를 SVG 로 그린다.
 // 3. SVG 를 캔버스에 그려 JPEG 로 만들고, 직접 만든 작은 PDF 작성기로 묶는다.
-// 4. 완성된 PDF 를 조각내 앱으로 보내면 앱이 다운로드 폴더에 저장한다.
+// 4. 완성된 PDF 를 전달한다. (앱: 조각내 보내면 다운로드 폴더에 저장, 웹: 바로 내려받기)
 
 import init, { HwpDocument } from './vendor/rhwp.js';
 
@@ -11,7 +12,8 @@ const SCALE = 2;          // 해상도 배율 (96dpi 기준 2배 ≈ 192dpi)
 const JPEG_QUALITY = 0.88;
 const CHUNK = 3 * 170 * 1024; // 앱으로 보낼 때 조각 크기 (3의 배수여야 base64 를 이어 붙여도 안전)
 
-const bridge = window.Android ?? {
+// 결과를 받는 쪽. 앱은 window.Android, 웹 페이지는 window.hwpBridge 를 준비해 둔다.
+const bridge = window.Android ?? window.hwpBridge ?? {
   // 브라우저에서 단독 테스트할 때 쓰는 대체 구현 (tests/engine_test.py)
   onReady() { window.__engineState = 'ready'; },
   onProgress(done, total) { console.log(`page ${done}/${total}`); },
@@ -46,13 +48,20 @@ async function start() {
 
 /** 앱이 호출: /input 에 있는 파일을 PDF 로 변환 */
 window.convertCurrent = async function (fileName) {
-  if (!ready) { bridge.onError('변환 엔진이 아직 준비되지 않았어요.'); return; }
-  let doc;
   try {
     const res = await fetch('/input?t=' + Date.now());
     if (!res.ok) throw new Error('파일을 읽지 못했어요.');
-    const bytes = new Uint8Array(await res.arrayBuffer());
+    await window.convertBytes(new Uint8Array(await res.arrayBuffer()), fileName);
+  } catch (e) {
+    bridge.onError(errText(e));
+  }
+};
 
+/** 파일 내용(bytes)을 PDF 로 변환해 bridge 로 전달. 실패하면 bridge.onError */
+window.convertBytes = async function (bytes, fileName) {
+  if (!ready) { bridge.onError('변환 엔진이 아직 준비되지 않았어요.'); return; }
+  let doc;
+  try {
     try {
       doc = new HwpDocument(bytes);
     } catch (e) {
@@ -69,7 +78,9 @@ window.convertCurrent = async function (fileName) {
     }
 
     const pdf = buildPdf(pages);
-    sendToApp(pdf, fileName.replace(/\.hwpx?$/i, '') + '.pdf');
+    const pdfName = fileName.replace(/\.hwpx?$/i, '') + '.pdf';
+    if (bridge.deliver) bridge.deliver(pdf, pdfName);   // 웹: 바이트 그대로
+    else sendToApp(pdf, pdfName);                       // 앱: base64 조각
   } catch (e) {
     bridge.onError(errText(e));
   } finally {

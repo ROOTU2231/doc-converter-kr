@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HWP → PDF 변환기</title>
+<meta name="description" content="한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 변환합니다.">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --ok:#16a34a; --err:#dc2626; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111318; --card:#1b1e25; --text:#e8eaed; --muted:#9aa0a6; --line:#2d313a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background:var(--bg); color:var(--text); line-height:1.5; }
+  main { max-width:640px; margin:0 auto; padding:40px 20px 56px; }
+  h1 { font-size:1.6rem; margin:0 0 6px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  #engine { font-size:.9rem; color:var(--muted); margin:0 0 12px; }
+  #engine.ok { color:var(--ok); } #engine.err { color:var(--err); }
+  #drop { display:block; border:2px dashed var(--line); border-radius:16px; background:var(--card); padding:44px 20px;
+          text-align:center; cursor:pointer; transition:border-color .15s, background .15s; }
+  #drop.over { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 8%, var(--card)); }
+  #drop strong { display:block; font-size:1.1rem; margin-bottom:6px; }
+  #drop span { color:var(--muted); font-size:.9rem; }
+  ul { list-style:none; padding:0; margin:20px 0 0; }
+  li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:8px;
+       display:flex; align-items:center; gap:12px; }
+  li .name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  li .state { font-size:.9rem; color:var(--muted); white-space:nowrap; }
+  li.ok .state { color:var(--ok); } li.err .state { color:var(--err); white-space:normal; }
+  li a { color:var(--accent); font-weight:600; text-decoration:none; white-space:nowrap; }
+  section.info { margin-top:32px; font-size:.9rem; color:var(--muted); }
+  section.info h2 { font-size:1rem; color:var(--text); margin:20px 0 6px; }
+  section.info ul { margin:0; padding-left:1.2em; list-style:disc; }
+  section.info li { display:list-item; background:none; border:0; padding:0; margin:0 0 4px; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>HWP → PDF 변환기</h1>
+  <p class="sub">한글(.hwp, .hwpx) 파일을 PDF로 바꿔요. 설치할 것 없이, 여러 개를 한 번에 올려도 돼요.</p>
+
+  <p id="engine">변환 엔진을 불러오는 중… (처음 한 번만 약 30MB를 받아요)</p>
+
+  <label id="drop">
+    <input id="pick" type="file" accept=".hwp,.hwpx" multiple hidden>
+    <strong>여기에 파일을 끌어다 놓거나 눌러서 선택</strong>
+    <span>파일은 인터넷으로 올라가지 않고 이 브라우저 안에서만 변환돼요</span>
+  </label>
+
+  <ul id="list"></ul>
+
+  <section class="info">
+    <h2>이런 분께 좋아요</h2>
+    <ul>
+      <li>한컴오피스가 없는데 한글 파일을 열어 봐야 할 때</li>
+      <li>굿노트·삼성노트 같은 노트 앱에 PDF로 넣고 필기하고 싶을 때</li>
+      <li>프린트하거나 다른 사람에게 보내기 쉬운 형태가 필요할 때</li>
+    </ul>
+
+    <h2>알아 두세요</h2>
+    <ul>
+      <li>PDF 안의 페이지는 <b>그림</b>으로 들어가요. 보기·필기·인쇄는 잘 되지만, 글자를 복사하거나 검색할 수는 없어요.</li>
+      <li>글자 검색·복사가 되는 PDF가 필요하면 <a href="https://github.com/ROOTU2231/hwp2pdf#글자-검색이-되는-pdf가-필요하다면">이 설명</a>을 따라 PC용 변환기를 쓰세요.</li>
+      <li>복잡한 표나 특수 글꼴은 한컴오피스에서 본 모양과 조금 다를 수 있어요.</li>
+    </ul>
+
+    <h2>안드로이드 앱</h2>
+    <ul>
+      <li>카카오톡 등에서 받은 한글 파일을 바로 PDF로 바꾸는 앱도 있어요. <a href="https://github.com/ROOTU2231/hwp2pdf/releases/latest">APK 받기</a></li>
+    </ul>
+
+    <p style="margin-top:20px">오픈소스 · <a href="https://github.com/ROOTU2231/hwp2pdf">GitHub</a> · 변환 엔진 <a href="https://github.com/edwardkim/rhwp">rhwp</a></p>
+  </section>
+</main>
+
+<script>
+// convert.js(변환 엔진)가 결과를 알려 주는 곳
+(() => {
+  const engine = document.getElementById('engine');
+  const drop = document.getElementById('drop');
+  const pick = document.getElementById('pick');
+  const list = document.getElementById('list');
+
+  const queue = [];       // 변환을 기다리는 { file, row }
+  let ready = false;
+  let current = null;     // 지금 변환 중인 { file, row, resolve }
+
+  window.hwpBridge = {
+    onReady() {
+      ready = true;
+      engine.textContent = '변환 준비 완료';
+      engine.className = 'ok';
+      next();
+    },
+    onProgress(done, total) {
+      if (current) current.row.state.textContent = `변환 중… ${done} / ${total}쪽`;
+    },
+    deliver(pdfBytes, pdfName) {
+      if (!current) return;
+      const url = URL.createObjectURL(new Blob([pdfBytes], { type: 'application/pdf' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = pdfName;
+      a.textContent = 'PDF 받기';
+      current.row.li.classList.add('ok');
+      current.row.state.textContent = '완료';
+      current.row.li.append(a);
+      finishCurrent();
+    },
+    onError(msg) {
+      if (!current) {
+        // 엔진을 불러오다 실패한 경우
+        engine.textContent = msg + ' 페이지를 새로 고쳐 보세요.';
+        engine.className = 'err';
+        return;
+      }
+      fail(current.row, msg);
+      finishCurrent();
+    },
+  };
+
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => add(ev.dataTransfer.files));
+  pick.addEventListener('change', () => { add(pick.files); pick.value = ''; });
+
+  function add(files) {
+    for (const file of files) {
+      const row = makeRow(file.name);
+      if (!/\.hwpx?$/i.test(file.name)) { fail(row, 'hwp/hwpx 파일만 가능해요'); continue; }
+      row.state.textContent = ready ? '대기 중' : '엔진 준비를 기다리는 중';
+      queue.push({ file, row });
+    }
+    next();
+  }
+
+  async function next() {
+    if (!ready || current || !queue.length) return;
+    current = queue.shift();
+    current.row.state.textContent = '변환 중…';
+    try {
+      const bytes = new Uint8Array(await current.file.arrayBuffer());
+      await window.convertBytes(bytes, current.file.name);
+    } catch (e) {
+      if (current) { fail(current.row, String(e?.message || e)); finishCurrent(); }
+    }
+  }
+
+  function finishCurrent() {
+    current = null;
+    setTimeout(next, 0);
+  }
+
+  function makeRow(name) {
+    const li = document.createElement('li');
+    const n = document.createElement('span'); n.className = 'name'; n.textContent = name;
+    const state = document.createElement('span'); state.className = 'state';
+    li.append(n, state);
+    list.prepend(li);
+    return { li, state };
+  }
+
+  function fail(row, msg) { row.li.classList.add('err'); row.state.textContent = msg; }
+})();
+</script>
+<script type="module" src="convert.js"></script>
+</body>
+</html>
