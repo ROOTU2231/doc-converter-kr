@@ -14,7 +14,7 @@ android {
         minSdk = 29          // Android 10+ (다운로드 폴더 저장에 MediaStore 사용)
         targetSdk = 35
         versionCode = 3
-        versionName = "0.3.0"
+        versionName = "0.2.1"
     }
 
     buildTypes {

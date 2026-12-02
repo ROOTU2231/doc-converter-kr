@@ -162,7 +162,7 @@ PC용 변환기 (Docker) ─── 서버에서 변환: LibreOffice + H2Orestart
 
 ### 자동 빌드·배포 (GitHub Actions)
 
-- **Android APK:** main에 푸시하면 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.3.0`)을 넣으면 Release까지 만들어 줘요.
+- **Android APK:** main에 푸시하면 테스트 후 APK를 빌드해요. Actions 탭 → **Android APK** → **Run workflow** 에 버전(예: `v0.2.2`)을 넣으면 Release까지 만들어 줘요.
 - **Web (GitHub Pages):** `web/` 이나 변환 엔진이 바뀌면 자동으로 다시 배포돼요.
 - **Docker image:** PC용 변환기 이미지를 `ghcr.io/rootu2231/hwp2pdf:latest` 로 올려요.
 
