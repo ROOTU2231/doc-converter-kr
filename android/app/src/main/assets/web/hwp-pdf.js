@@ -13,6 +13,10 @@ export { HwpDocument };
 
 const SCALE = 2;          // 해상도 배율 (96dpi 기준 2배 ≈ 192dpi)
 const JPEG_QUALITY = 0.88;
+// 한 쪽 그림의 최대 픽셀 수. A4 를 2배로 그리면 약 360만. 아주 큰 쪽은 줄여서 메모리 폭주를 막는다.
+const MAX_PIXELS = 4_200_000;
+// 메모리가 작은 기기(2GB 이하)는 조금 낮은 해상도로
+const LOW_MEMORY = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 2;
 
 let loading = null;
 
@@ -42,27 +46,32 @@ export function openHwp(bytes) {
   }
 }
 
-/** 한글 파일(bytes) → PDF(Uint8Array) */
-export async function hwpToPdf(bytes, { onProgress } = {}) {
+/**
+ * 한글 파일(bytes) → PDF.
+ * onData 를 주면 PDF 를 쪽마다 조금씩 넘겨 주고(메모리 절약) 아무것도 돌려주지 않는다.
+ * onData 가 없으면 완성된 PDF(Uint8Array)를 돌려준다.
+ */
+export async function hwpToPdf(bytes, { onProgress, onData } = {}) {
   await initEngine();
   const doc = openHwp(bytes);
   try {
-    return await docToPdf(doc, { onProgress });
+    return await docToPdf(doc, { onProgress, onData });
   } finally {
     try { doc.free(); } catch {}
   }
 }
 
-/** 열린 문서 객체 → PDF */
-export async function docToPdf(doc, { onProgress } = {}) {
+/** 열린 문서 객체 → PDF. 쪽을 하나씩 그려 바로 PDF 에 쓰고 그림은 버린다. */
+export async function docToPdf(doc, { onProgress, onData } = {}) {
   const total = doc.pageCount();
   if (!total) throw new Error('페이지가 없는 문서예요.');
-  const pages = [];
+  const writer = new PdfWriter(onData);
   for (let i = 0; i < total; i++) {
-    pages.push(await renderPageImage(doc, i));
+    writer.addPage(await renderPageImage(doc, i));
     onProgress?.(i + 1, total);
+    await new Promise((r) => setTimeout(r, 0));   // 메모리 정리할 틈을 준다
   }
-  return buildPdf(pages);
+  return writer.finish();
 }
 
 /**
@@ -72,6 +81,8 @@ export async function docToPdf(doc, { onProgress } = {}) {
 export async function renderPageImage(doc, index, { scale = SCALE, type = 'image/jpeg' } = {}) {
   const svgText = doc.renderPageSvg(index);
   const { width, height } = svgSize(svgText);
+  if (LOW_MEMORY) scale = Math.min(scale, 1.5);
+  scale = Math.min(scale, Math.sqrt(MAX_PIXELS / (width * height)));
 
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(width * scale);
@@ -98,9 +109,10 @@ export async function renderPageImage(doc, index, { scale = SCALE, type = 'image
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, copy.width, copy.height);
     g.drawImage(canvas, 0, 0);
     bytes = await canvasBytes(copy, type);
+    copy.width = copy.height = 0;
   }
 
-  return {
+  const result = {
     bytes,
     jpeg: type === 'image/jpeg' ? bytes : undefined,
     type,
@@ -109,6 +121,8 @@ export async function renderPageImage(doc, index, { scale = SCALE, type = 'image
     ptW: width * 72 / 96,   // CSS px(96dpi) → PDF pt(72dpi)
     ptH: height * 72 / 96,
   };
+  canvas.width = canvas.height = 0;   // 캔버스 메모리를 바로 돌려준다 (모바일 WebView 에서 중요)
+  return result;
 }
 
 /** SVG 문자열에서 페이지 크기(px)를 읽는다 */
@@ -132,6 +146,7 @@ function loadSvg(svgText) {
     const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
     const img = new Image();
     img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.decoding = 'sync';
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG 이미지 변환 실패')); };
     img.src = url;
   });
@@ -146,64 +161,82 @@ function canvasBytes(canvas, type) {
   });
 }
 
-/** JPEG 페이지들로 PDF 파일을 만든다 (외부 라이브러리 없이) */
-export function buildPdf(pages) {
-  const enc = new TextEncoder();
-  const parts = [];
-  const offsets = [];
-  let length = 0;
-  const push = (data) => {
-    const bytes = typeof data === 'string' ? enc.encode(data) : data;
-    parts.push(bytes);
-    length += bytes.length;
-  };
-  const startObj = (id) => { offsets[id] = length; push(`${id} 0 obj\n`); };
+/**
+ * JPEG 페이지들로 PDF 를 만드는 작성기 (외부 라이브러리 없이).
+ * onData 가 있으면 쓰는 즉시 조각을 넘기고, 없으면 finish() 가 전체 PDF 를 돌려준다.
+ * 객체 번호: 1 카탈로그, 2 페이지 목록(끝에 씀), 쪽마다 (페이지, 내용, 이미지) 3개씩.
+ */
+export class PdfWriter {
+  constructor(onData) {
+    this.enc = new TextEncoder();
+    this.onData = onData;
+    this.parts = onData ? null : [];
+    this.length = 0;
+    this.offsets = [];
+    this.pageIds = [];
+    this.next = 3;
+    this.push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  }
 
-  // 객체 번호: 1 카탈로그, 2 페이지 목록, 그 뒤로 페이지마다 (페이지, 내용, 이미지) 3개씩
-  const pageIds = pages.map((_, i) => 3 + i * 3);
-  const fmt = (n) => (Math.round(n * 100) / 100).toString();
+  push(data) {
+    const bytes = typeof data === 'string' ? this.enc.encode(data) : data;
+    if (this.onData) this.onData(bytes); else this.parts.push(bytes);
+    this.length += bytes.length;
+  }
 
-  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(id) { this.offsets[id] = this.length; this.push(`${id} 0 obj\n`); }
 
-  startObj(1);
-  push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-
-  startObj(2);
-  push(`<< /Type /Pages /Count ${pages.length} /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] >>\nendobj\n`);
-
-  pages.forEach((p, i) => {
-    const pageId = pageIds[i], contentId = pageId + 1, imageId = pageId + 2;
+  /** p: { jpeg|bytes, pxW, pxH, ptW, ptH } */
+  addPage(p) {
+    const fmt = (n) => (Math.round(n * 100) / 100).toString();
+    const pageId = this.next, contentId = pageId + 1, imageId = pageId + 2, i = this.pageIds.length;
+    this.next += 3;
+    this.pageIds.push(pageId);
     const w = fmt(p.ptW), h = fmt(p.ptH);
     const jpeg = p.jpeg ?? p.bytes;
 
-    startObj(pageId);
-    push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] ` +
-         `/Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
+    this.obj(pageId);
+    this.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] ` +
+      `/Resources << /XObject << /Im${i} ${imageId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
 
     const content = `q\n${w} 0 0 ${h} 0 0 cm\n/Im${i} Do\nQ\n`;
-    startObj(contentId);
-    push(`<< /Length ${enc.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
+    this.obj(contentId);
+    this.push(`<< /Length ${this.enc.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
 
-    startObj(imageId);
-    push(`<< /Type /XObject /Subtype /Image /Width ${p.pxW} /Height ${p.pxH} ` +
-         `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
-    push(jpeg);
-    push('\nendstream\nendobj\n');
-  });
-
-  const objCount = 3 + pages.length * 3;
-  const xrefStart = length;
-  let xref = `xref\n0 ${objCount}\n0000000000 65535 f \n`;
-  for (let id = 1; id < objCount; id++) {
-    xref += String(offsets[id]).padStart(10, '0') + ' 00000 n \n';
+    this.obj(imageId);
+    this.push(`<< /Type /XObject /Subtype /Image /Width ${p.pxW} /Height ${p.pxH} ` +
+      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+    this.push(jpeg);
+    this.push('\nendstream\nendobj\n');
   }
-  push(xref);
-  push(`trailer\n<< /Size ${objCount} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
 
-  const out = new Uint8Array(length);
-  let pos = 0;
-  for (const part of parts) { out.set(part, pos); pos += part.length; }
-  return out;
+  finish() {
+    this.obj(1);
+    this.push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    this.obj(2);
+    this.push(`<< /Type /Pages /Count ${this.pageIds.length} /Kids [${this.pageIds.map((id) => `${id} 0 R`).join(' ')}] >>\nendobj\n`);
+
+    const objCount = this.next;
+    const xrefStart = this.length;
+    let xref = `xref\n0 ${objCount}\n0000000000 65535 f \n`;
+    for (let id = 1; id < objCount; id++) xref += String(this.offsets[id]).padStart(10, '0') + ' 00000 n \n';
+    this.push(xref);
+    this.push(`trailer\n<< /Size ${objCount} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`);
+
+    if (this.onData) return undefined;
+    const out = new Uint8Array(this.length);
+    let pos = 0;
+    for (const part of this.parts) { out.set(part, pos); pos += part.length; }
+    this.parts = null;
+    return out;
+  }
+}
+
+/** JPEG 페이지들로 PDF 파일을 한 번에 만든다 */
+export function buildPdf(pages) {
+  const w = new PdfWriter();
+  for (const p of pages) w.addPage(p);
+  return w.finish();
 }
 
 export function errText(e) {

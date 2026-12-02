@@ -14,7 +14,9 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -44,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
 
     private var engineReady = false
+    private var bridge: Bridge? = null
     private var pending: Uri? = null      // 엔진 준비 전에 들어온 파일
     @Volatile private var currentInput: Uri? = null
     private var currentName = ""
@@ -122,9 +125,43 @@ class MainActivity : Activity() {
             // 변환 엔진 페이지가 다른 주소로 이동하는 것을 막는다
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                 request.url.host != HOST
+
+            // 변환 엔진(WebView)이 메모리 부족 등으로 멈춰도 앱 전체가 꺼지지 않게 한다.
+            // (이걸 처리하지 않으면 안드로이드가 앱을 강제로 종료한다)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (view === engine) restartEngine(detail.didCrash())
+                return true
+            }
         }
-        engine.addJavascriptInterface(Bridge(), "Android")
+        bridge = Bridge().also { engine.addJavascriptInterface(it, "Android") }
         engine.loadUrl("https://$HOST/web/convert.html")
+    }
+
+    /** 멈춘 변환 엔진을 버리고 새로 만든다. 변환 중이었다면 쓰다 만 파일을 지우고 안내한다. */
+    private fun restartEngine(crashed: Boolean) {
+        val wasBusy = busy
+        bridge?.abort()
+        bridge = null
+        val old = engine
+        val parent = old.parent as ViewGroup
+        val index = parent.indexOfChild(old)
+        val params = old.layoutParams
+        parent.removeView(old)
+        old.destroy()
+        engine = WebView(this).apply {
+            id = R.id.engine
+            visibility = View.INVISIBLE
+        }
+        parent.addView(engine, index, params)
+        engineReady = false
+        pending = null
+        setupEngine()
+        if (wasBusy) {
+            onFailed(
+                if (crashed) "변환 엔진에 문제가 생겨 멈췄어요. 다시 시도해 주세요. 계속되면 '문의 · 버그 신고'로 알려 주세요."
+                else "기기 메모리가 부족해서 변환이 멈췄어요. 다른 앱을 닫고 다시 해 보거나, 쪽수가 많은 문서는 PC의 웹 버전에서 변환해 주세요."
+            )
+        }
     }
 
     /** 앱 내부 가짜 주소(https://appassets.androidplatform.net/...)에 대한 응답. 그 외 요청은 모두 거부. */
@@ -221,6 +258,13 @@ class MainActivity : Activity() {
             outUri?.let { runCatching { contentResolver.delete(it, null, null) } }
             outUri = null
             runOnUiThread { onFailed(message) }
+        }
+
+        /** 엔진이 멈췄을 때: 쓰다 만 파일을 지운다 (JS 에서 부르지 않음) */
+        fun abort() {
+            closeQuietly()
+            outUri?.let { runCatching { contentResolver.delete(it, null, null) } }
+            outUri = null
         }
 
         private fun closeQuietly() {

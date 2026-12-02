@@ -16,7 +16,11 @@ const CHUNK = 3 * 170 * 1024; // 앱으로 보낼 때 조각 크기 (3의 배수
 const bridge = window.Android ?? {
   // 브라우저에서 단독 테스트할 때 쓰는 대체 구현 (tests/engine_test.py)
   onReady() { window.__engineState = 'ready'; },
-  onProgress(done, total) { console.log(`page ${done}/${total}`); },
+  onProgress(done, total) {
+    // 시험용: 변환 중 가장 많이 쓴 JS 메모리 기록 (Chromium 전용)
+    const used = performance.memory?.usedJSHeapSize || 0;
+    window.__peakHeap = Math.max(window.__peakHeap || 0, used);
+  },
   begin(name) { this._parts = []; this._name = name; },
   append(b64) { this._parts.push(b64); },
   finish() { window.__lastPdf = this._parts.join(''); },
@@ -59,8 +63,12 @@ window.convertBytes = async function (bytes, fileName, format = 'pdf') {
       const { hwpToDocx } = await import('./hwp-docx.js');
       sendToApp(await hwpToDocx(bytes), stem + '.docx');
     } else {
-      const pdf = await hwpToPdf(bytes, { onProgress: (d, t) => bridge.onProgress(d, t) });
-      sendToApp(pdf, stem + '.pdf');
+      // PDF 는 쪽마다 바로 앱으로 보내서 메모리에 쌓지 않는다
+      const out = new ChunkSender();
+      bridge.begin(stem + '.pdf');
+      await hwpToPdf(bytes, { onProgress: (d, t) => bridge.onProgress(d, t), onData: (b) => out.push(b) });
+      out.flush();
+      bridge.finish();
     }
   } catch (e) {
     bridge.onError(errText(e));
@@ -74,6 +82,24 @@ function sendToApp(pdf, name) {
     bridge.append(toBase64(pdf.subarray(i, i + CHUNK)));
   }
   bridge.finish();
+}
+
+/** 조각을 모아 CHUNK 크기(3의 배수)로 base64 로 바꿔 앱에 보낸다 */
+class ChunkSender {
+  constructor() { this.buf = new Uint8Array(CHUNK); this.len = 0; }
+  push(bytes) {
+    let i = 0;
+    while (i < bytes.length) {
+      const n = Math.min(CHUNK - this.len, bytes.length - i);
+      this.buf.set(bytes.subarray(i, i + n), this.len);
+      this.len += n; i += n;
+      if (this.len === CHUNK) { bridge.append(toBase64(this.buf)); this.len = 0; }
+    }
+  }
+  flush() {
+    if (this.len) bridge.append(toBase64(this.buf.subarray(0, this.len)));
+    this.len = 0;
+  }
 }
 
 function toBase64(bytes) {

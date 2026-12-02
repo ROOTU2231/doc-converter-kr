@@ -70,7 +70,7 @@ with sync_playwright() as p:
     for sample, fmt in [(s, f) for s in samples for f in ("pdf", "docx")]:
         current["path"] = sample
         name = Path(sample).name
-        page.evaluate("() => { window.__lastPdf = undefined; window.__lastError = undefined; }")
+        page.evaluate("() => { window.__lastPdf = undefined; window.__lastError = undefined; window.__peakHeap = 0; }")
         page.evaluate("([n, f]) => window.convertCurrent(n, f)", [name, fmt])
         page.wait_for_function("() => window.__lastPdf !== undefined || window.__lastError !== undefined",
                                timeout=300_000)
@@ -95,7 +95,8 @@ with sync_playwright() as p:
         target = out / (Path(name).stem + ".pdf")
         target.write_bytes(pdf)
         ok = pdf.startswith(b"%PDF-") and pages > 0
-        print(f"{'✓' if ok else '✗'} {name}: {pages}쪽, {len(pdf) // 1024}KB → {target}")
+        peak = page.evaluate("window.__peakHeap || 0")
+        print(f"{'✓' if ok else '✗'} {name}: {pages}쪽, {len(pdf) // 1024}KB → {target} (변환 중 최대 JS 메모리 {peak // (1024 * 1024)}MB)")
         failed += 0 if ok else 1
 
     browser.close()

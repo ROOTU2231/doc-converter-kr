@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.hwp2pdf"   // 설치된 앱을 업데이트할 수 있도록 처음 이름을 유지
         minSdk = 29          // Android 10+ (다운로드 폴더 저장에 MediaStore 사용)
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.2.2"
+        versionCode = 8
+        versionName = "1.2.3"
     }
 
     // 배포용 서명: CI 가 환경 변수로 키를 넘겨 준다 (.github/workflows/android.yml)
