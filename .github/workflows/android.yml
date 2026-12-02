@@ -103,6 +103,13 @@ jobs:
           KS="$RUNNER_TEMP/release.jks"
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            # 키 이름(alias)은 비밀이 아니므로, 등록하지 않았으면 키 저장소에서 읽는다
+            if [ -z "$KEY_ALIAS" ]; then
+              KEY_ALIAS=$(keytool -list -keystore "$KS" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null \
+                | awk -F', ' '/PrivateKeyEntry/ { print $1; exit }')
+              [ -n "$KEY_ALIAS" ] || { echo "::error::키 저장소를 열 수 없어요. ANDROID_KEYSTORE_PASSWORD 를 확인하세요."; exit 1; }
+              echo "키 이름을 키 저장소에서 찾았어요: $KEY_ALIAS"
+            fi
             {
               echo "ANDROID_KEYSTORE=$KS"
               echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
