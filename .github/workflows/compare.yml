@@ -1,0 +1,59 @@
+name: Render comparison (dev)
+
+# 개발용: 한컴 원본 PDF와 렌더링 방식들을 나란히 비교한 그림을 만든다. 수동 실행 전용.
+on:
+  workflow_dispatch:
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Download rhwp engine
+        working-directory: android
+        run: gradle :app:fetchRhwp --no-daemon
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install tools
+        run: |
+          pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk fonts-nanum poppler-utils
+
+      - name: Download samples with Hancom reference PDFs
+        run: |
+          mkdir -p samples
+          BASE="https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples"
+          for f in "복학원서.hwp" "복학원서.pdf" \
+                   "21868765_별표2_보건소_분장사무.hwp" "21868765_별표2_보건소_분장사무.pdf" \
+                   "2025년 기부·답례품 실적 지자체 보고서_양식.hwpx" "2025년 기부·답례품 실적 지자체 보고서_양식.pdf" \
+                   "2022년 국립국어원 업무계획.hwp" "2022년 국립국어원 업무계획.pdf"; do
+            enc=$(python -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$f")
+            curl -fsSL -o "samples/$f" "$BASE/$enc"
+          done
+
+      - name: Compare
+        run: |
+          python tests/compare_render.py android/app/src/main/assets/web compare-output \
+            "samples/복학원서.hwp:samples/복학원서.pdf:1" \
+            "samples/21868765_별표2_보건소_분장사무.hwp:samples/21868765_별표2_보건소_분장사무.pdf:1,2" \
+            "samples/2025년 기부·답례품 실적 지자체 보고서_양식.hwpx:samples/2025년 기부·답례품 실적 지자체 보고서_양식.pdf:1,3" \
+            "samples/2022년 국립국어원 업무계획.hwp:samples/2022년 국립국어원 업무계획.pdf:4"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-comparison
+          path: compare-output/
