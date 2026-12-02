@@ -118,7 +118,7 @@ with sync_playwright() as p:
             " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", arg=[file_name, n_before])
 
     # ---- 한글 → PDF / 워드 (형식 선택)
-    hwp_files = ["2010-01-06.hwp", "복학원서.hwpx"]
+    hwp_files = ["2010-01-06.hwp", "보고서양식.hwpx"]
     page.set_input_files("#pick", [str(samples / n) for n in hwp_files])
     for n in hwp_files:
         for label in ["PDF", "워드 (DOCX)"]:
@@ -254,6 +254,19 @@ with sync_playwright() as p:
                     emit(f"{src.stem}-to-pptx", [pdf_png(src), office_png(f)], ["원본 PDF", "→ PPTX 첫 슬라이드"])
             except Exception as e:
                 check(False, f"{name} → {f.name}: 검사 실패 {e}")
+
+    # ---- 고지·라이선스 파일이 실제로 배포되는지
+    for rel in ["licenses.html", "licenses/MPL-2.0.txt", "licenses/rhwp-MIT.txt", "licenses/jszip-MIT.md",
+                "licenses/pptxgenjs-MIT.txt", "licenses/coi-serviceworker-MIT.txt", "licenses/Nanum-OFL-1.1.txt",
+                "licenses/doc-converter-kr-GPL-3.0.txt", "lo/SOURCE.txt", "fonts/LICENSE-Nanum.txt"]:
+        check((site / rel).is_file() and (site / rel).stat().st_size > 100, f"배포 파일: {rel}")
+    lic = page.context.new_page()
+    lic.goto(base + "/licenses.html")
+    check("공개 문서를 참고하여 개발하였습니다" in lic.content(), "한컴 공개 문서 참고 고지 (licenses.html)")
+    lic.close()
+    check("공개 문서를 참고하여 개발하였습니다" in page.content(), "한컴 공개 문서 참고 고지 (첫 화면)")
+    csp = [l for l in logs if "Content Security Policy" in l or "Refused to" in l]
+    check(not csp, "보안 정책(CSP) 위반 없음" + (": " + csp[0][:200] if csp else ""))
 
     expected = {n: 1 for n in to_pdf} | {n: 2 for n in hwp_files} | {"업무계획.pdf": 5}
     for n, cnt in expected.items():

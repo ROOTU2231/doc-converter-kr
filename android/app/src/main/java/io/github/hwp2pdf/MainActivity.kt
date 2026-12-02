@@ -2,6 +2,7 @@ package io.github.hwp2pdf
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
@@ -80,6 +81,7 @@ class MainActivity : Activity() {
             prefs().edit().putString(KEY_FORMAT, if (id == R.id.format_docx) "docx" else "pdf").apply()
         }
         findViewById<TextView>(R.id.report).setOnClickListener { openIssue() }
+        findViewById<TextView>(R.id.notices).setOnClickListener { showNotices() }
 
         setupEngine()
         if (savedInstanceState == null) handleIncoming(intent)
@@ -116,6 +118,10 @@ class MainActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
                 return serveLocal(request.url)
             }
+
+            // 변환 엔진 페이지가 다른 주소로 이동하는 것을 막는다
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                request.url.host != HOST
         }
         engine.addJavascriptInterface(Bridge(), "Android")
         engine.loadUrl("https://$HOST/web/convert.html")
@@ -235,7 +241,13 @@ class MainActivity : Activity() {
                 else intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             else -> null
         }
-        uri?.let(::startConversion)
+        // 다른 앱이 넘겨준 content:// 주소만 받는다 (file:// 이나 이 앱 자신의 내부 파일은 거부)
+        if (uri == null) return
+        if (uri.scheme != "content" || uri.authority?.startsWith(packageName) == true) {
+            setStatus("이 방식으로 넘어온 파일은 열 수 없어요. '한글 파일 선택' 으로 골라 주세요.")
+            return
+        }
+        startConversion(uri)
     }
 
     private fun startConversion(source: Uri) {
@@ -342,7 +354,6 @@ class MainActivity : Activity() {
     }
 
     private fun displayName(uri: Uri): String? {
-        if (uri.scheme == "file") return uri.lastPathSegment
         return runCatching {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
@@ -359,6 +370,29 @@ class MainActivity : Activity() {
 
     private fun setStatus(text: String) {
         status.text = text
+    }
+
+    /** 이용 안내 · 개인정보 · 오픈소스 라이선스 (assets/notices.txt + 구성 요소 라이선스 전문) */
+    private fun showNotices() {
+        val text = buildString {
+            append(runCatching { assets.open("notices.txt").bufferedReader().use { it.readText() } }.getOrDefault(""))
+            for ((title, file) in listOf("rhwp (MIT)" to "web/vendor/LICENSE-rhwp.txt", "JSZip (MIT)" to "web/vendor/LICENSE-jszip.md")) {
+                val body = runCatching { assets.open(file).bufferedReader().use { it.readText() } }.getOrNull() ?: continue
+                append("\n\n──────── ").append(title).append(" ────────\n\n").append(body.trim())
+            }
+        }
+        val view = TextView(this).apply {
+            setText(text)
+            setTextIsSelectable(true)
+            textSize = 13f
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad, pad, pad)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.notices)
+            .setView(android.widget.ScrollView(this).apply { addView(view) })
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun prefs() = getSharedPreferences("settings", MODE_PRIVATE)

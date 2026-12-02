@@ -10,15 +10,16 @@ on:
       - "android/app/build.gradle.kts"
       - "tests/web_test.py"
       - "tests/make_samples.py"
+      - "vendor-checksums.txt"
+      - "licenses/**"
       - ".github/workflows/pages.yml"
   pull_request:
     paths: ["web/**", "tests/web_test.py"]
   workflow_dispatch:
 
+# 기본은 읽기만. 배포 작업만 Pages 쓰기 권한을 받는다.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -29,13 +30,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
@@ -43,7 +43,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-nanum fonts-noto-cjk poppler-utils libreoffice-writer-nogui libreoffice-impress-nogui >/dev/null
-          pip install -q playwright pillow python-docx python-pptx
+          pip install -q playwright==1.49.1 pillow python-docx python-pptx
           python -m playwright install --with-deps chromium >/dev/null
 
       - name: Build site
@@ -58,7 +58,7 @@ jobs:
           BASE="https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples"
           q() { python -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$1"; }
           curl -fsSL -o 2010-01-06.hwp "$BASE/2010-01-06.hwp"
-          curl -fsSL -o 복학원서.hwpx "$BASE/$(q '복학원서.hwpx')"
+          curl -fsSL -o 보고서양식.hwpx "$BASE/$(q '2025년 기부·답례품 실적 지자체 보고서_양식.hwpx')"
           curl -fsSL -o 업무계획.pdf "$BASE/$(q '2022년 국립국어원 업무계획.pdf')"
           ls -la
 
@@ -67,13 +67,14 @@ jobs:
         env:
           DEBUG_HWPX: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: web-test-output
           path: web-test-output/
+          retention-days: 3
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         if: github.event_name != 'pull_request'
         with:
           path: _site
@@ -82,10 +83,13 @@ jobs:
     needs: build-and-test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

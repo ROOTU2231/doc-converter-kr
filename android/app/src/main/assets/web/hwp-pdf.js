@@ -1,4 +1,6 @@
 // HWP/HWPX 엔진 (rhwp WebAssembly) 공용 모듈 — 안드로이드 앱과 웹 버전이 함께 쓴다.
+// 본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+// SPDX-License-Identifier: GPL-3.0-or-later
 //
 // - initEngine(): rhwp 를 한 번만 불러온다.
 // - hwpToPdf(): 한글 파일 → PDF (페이지를 그림으로 그려 PDF 로 묶음)

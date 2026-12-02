@@ -3,7 +3,7 @@ name: Android APK
 on:
   push:
     branches: [main]
-    paths: ["android/**", "tests/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "tests/engine_test.py", "vendor-checksums.txt", ".github/workflows/android.yml"]
   release:
     types: [published]   # GitHub 에서 Release 를 만들면 APK 를 빌드해 첨부
   pull_request:
@@ -11,40 +11,44 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "새 Release 버전 (예: v0.2.0). 비워 두면 APK만 빌드"
+        description: "새 Release 버전 (예: v1.3.0). 비워 두면 APK만 빌드"
         required: false
         default: ""
 
+# 기본은 읽기만. Release 를 만드는 마지막 작업만 쓰기 권한을 받는다.
 permissions:
-  contents: write   # Release 생성 및 APK 첨부
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_name || inputs.release_tag }}
 
 jobs:
-  # 실제 rhwp 엔진으로 샘플 한글 파일을 PDF 로 바꿔 보는 테스트
+  # 실제 rhwp 엔진으로 샘플 한글 파일을 PDF·워드로 바꿔 보는 테스트
   engine-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.10.2"
 
-      - name: Download rhwp engine
+      - name: Download rhwp engine (checksums verified)
         working-directory: android
         run: gradle :app:fetchRhwp --no-daemon
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install Playwright + fonts
         run: |
-          pip install playwright
+          pip install playwright==1.49.1
           python -m playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk fonts-nanum
 
@@ -58,72 +62,129 @@ jobs:
           done
           ls -la samples
 
-      - name: Convert samples to PDF
+      - name: Convert samples to PDF and Word
         run: python tests/engine_test.py android/app/src/main/assets/web engine-output samples/*
-
-      - name: Preview first pages (low resolution, printed to log)
-        if: always()
-        run: |
-          sudo apt-get install -y poppler-utils >/dev/null
-          for pdf in engine-output/*.pdf; do
-            pdftoppm -r 30 -jpeg -jpegopt quality=60 -f 1 -l 1 -singlefile "$pdf" /tmp/preview
-            echo "PREVIEW_BEGIN $(basename "$pdf")"
-            base64 -w0 /tmp/preview.jpg; echo
-            echo "PREVIEW_END"
-            rm -f /tmp/preview.jpg
-          done
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: engine-test-pdfs
-          path: engine-output/
 
   build:
     needs: engine-test
     runs-on: ubuntu-latest
-    env:
-      RELEASE_TAG: ${{ github.event_name == 'release' && github.ref_name || inputs.release_tag }}
+    outputs:
+      signing: ${{ steps.key.outputs.signing }}
     defaults:
       run:
         working-directory: android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-java@v4
+      - name: Check release tag
+        if: env.RELEASE_TAG != ''
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "릴리스 이름은 v1.2.3 형식이어야 해요: $RELEASE_TAG"; exit 1; }
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.10.2"
 
-      - name: Build APK
-        run: gradle assembleDebug --no-daemon
-
-      - name: Rename APK
+      # 서명 키: 저장소 Secrets 에 고정 키가 있으면 그것을, 없으면 이번 빌드용 임시 키를 쓴다.
+      # 고정 키가 있어야 새 버전을 이전 버전 위에 그대로 설치(업데이트)할 수 있다. README '앱 서명 키' 참고.
+      - name: Prepare signing key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          VERSION="${RELEASE_TAG:-${GITHUB_REF_NAME//\//-}}"   # 예: v0.1.0, main
-          cp app/build/outputs/apk/debug/app-debug.apk "../doc-converter-kr-${VERSION}.apk"
+          KS="$RUNNER_TEMP/release.jks"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$KS"
+            {
+              echo "ANDROID_KEYSTORE=$KS"
+              echo "ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "ANDROID_KEY_ALIAS=$KEY_ALIAS"
+              echo "ANDROID_KEY_PASSWORD=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "signing=permanent" >> "$GITHUB_OUTPUT"
+          else
+            PW=$(openssl rand -hex 24)
+            echo "::add-mask::$PW"
+            keytool -genkeypair -keystore "$KS" -storepass "$PW" -keypass "$PW" -alias temp \
+              -keyalg RSA -keysize 3072 -validity 3650 -dname "CN=doc-converter-kr (temporary)" >/dev/null 2>&1
+            {
+              echo "ANDROID_KEYSTORE=$KS"
+              echo "ANDROID_KEYSTORE_PASSWORD=$PW"
+              echo "ANDROID_KEY_ALIAS=temp"
+              echo "ANDROID_KEY_PASSWORD=$PW"
+            } >> "$GITHUB_ENV"
+            echo "signing=temporary" >> "$GITHUB_OUTPUT"
+            echo "::warning::저장소에 고정 서명 키가 없어 임시 키로 서명합니다. 이 APK 는 이전 버전 위에 업데이트 설치가 되지 않아요."
+          fi
 
-      - uses: actions/upload-artifact@v4
+      - name: Build release APK (not debuggable)
+        run: gradle assembleRelease --no-daemon
+
+      - name: Check APK
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump badging "$APK" | grep -E "^package|application-label:" || true
+          if "$AAPT" dump xmltree --file AndroidManifest.xml "$APK" | grep -q 'debuggable.*=(type 0x12)0xffffffff'; then
+            echo "디버그 가능한 APK 입니다"; exit 1
+          fi
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | head -3
+          VERSION="${RELEASE_TAG:-${GITHUB_REF_NAME//\//-}}"
+          cp "$APK" "../doc-converter-kr-${VERSION}.apk"
+          (cd .. && sha256sum doc-converter-kr-*.apk > doc-converter-kr-${VERSION}.apk.sha256 && cat doc-converter-kr-*.sha256)
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: doc-converter-kr-apk
-          path: doc-converter-kr-*.apk
+          path: |
+            doc-converter-kr-*.apk
+            doc-converter-kr-*.apk.sha256
+          retention-days: 14
 
-      - name: Create or update GitHub Release
-        if: env.RELEASE_TAG != ''
-        uses: softprops/action-gh-release@v2
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.event_name == 'release' || inputs.release_tag != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Release 생성 및 APK 첨부
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: doc-converter-kr-apk
+
+      - name: Release notes
+        env:
+          SIGNING: ${{ needs.build.outputs.signing }}
+        run: |
+          {
+            echo "## 받기"
+            echo "- **웹 버전 (설치 없음):** https://rootu2231.github.io/doc-converter-kr/"
+            echo "- **안드로이드 앱:** 아래 Assets의 \`doc-converter-kr-${RELEASE_TAG}.apk\` (Android 10 이상). 파일 확인용 SHA-256 은 \`.sha256\` 파일에 있어요."
+            echo "- **PC용 변환기 (글자 검색 PDF):** \`docker run -d -p 127.0.0.1:8000:8000 ghcr.io/rootu2231/doc-converter-kr:latest\`"
+            echo
+            if [ "$SIGNING" = temporary ]; then
+              echo "> ⚠️ 이 APK 는 임시 서명 키로 서명됐어요. 이미 설치된 앱이 있으면 **지운 뒤 설치**해 주세요."
+              echo
+            fi
+            echo "이번 버전에서 바뀐 내용은 [README의 버전별 변경 내용](https://github.com/ROOTU2231/doc-converter-kr#버전별-변경-내용)을 참고하세요."
+          } > notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          files: doc-converter-kr-*.apk
-          body: |
-            ## 받기
-            - **웹 버전 (설치 없음):** https://rootu2231.github.io/doc-converter-kr/
-            - **안드로이드 앱:** 아래 Assets의 `doc-converter-kr-${{ env.RELEASE_TAG }}.apk` (Android 10 이상)
-            - **PC용 변환기 (글자 검색 PDF):** `docker run -d -p 8000:8000 ghcr.io/rootu2231/doc-converter-kr:latest`
-
-            이번 버전에서 바뀐 내용은 [README의 버전별 변경 내용](https://github.com/ROOTU2231/doc-converter-kr#버전별-변경-내용)을 참고하세요.
+          files: |
+            doc-converter-kr-*.apk
+            doc-converter-kr-*.apk.sha256
+          body_path: notes.md

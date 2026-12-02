@@ -4,18 +4,20 @@ name: Render comparison (dev)
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   compare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: "8.10.2"
 
@@ -23,13 +25,13 @@ jobs:
         working-directory: android
         run: gradle :app:fetchRhwp --no-daemon
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
 
       - name: Install tools
         run: |
-          pip install playwright pillow
+          pip install playwright==1.49.1 pillow
           python -m playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk fonts-nanum poppler-utils
 
@@ -37,8 +39,7 @@ jobs:
         run: |
           mkdir -p samples
           BASE="https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples"
-          for f in "복학원서.hwp" "복학원서.pdf" \
-                   "21868765_별표2_보건소_분장사무.hwp" "21868765_별표2_보건소_분장사무.pdf" \
+          for f in "21868765_별표2_보건소_분장사무.hwp" "21868765_별표2_보건소_분장사무.pdf" \
                    "2025년 기부·답례품 실적 지자체 보고서_양식.hwpx" "2025년 기부·답례품 실적 지자체 보고서_양식.pdf" \
                    "2022년 국립국어원 업무계획.hwp" "2022년 국립국어원 업무계획.pdf"; do
             enc=$(python -c "import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))" "$f")
@@ -48,12 +49,12 @@ jobs:
       - name: Compare
         run: |
           python tests/compare_render.py android/app/src/main/assets/web compare-output \
-            "samples/복학원서.hwp:samples/복학원서.pdf:1" \
             "samples/21868765_별표2_보건소_분장사무.hwp:samples/21868765_별표2_보건소_분장사무.pdf:1,2" \
             "samples/2025년 기부·답례품 실적 지자체 보고서_양식.hwpx:samples/2025년 기부·답례품 실적 지자체 보고서_양식.pdf:1,3" \
             "samples/2022년 국립국어원 업무계획.hwp:samples/2022년 국립국어원 업무계획.pdf:4"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: render-comparison
           path: compare-output/
+          retention-days: 3

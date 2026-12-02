@@ -1,40 +1,58 @@
 name: Docker image
 
+# PC용 변환기 이미지를 만들고, 보안 설정·변환을 시험한 뒤 ghcr.io 에 올린다.
 on:
   push:
     branches: [main]
-    paths-ignore: ["android/**", "**.md"]
+    paths-ignore: ["android/**", "web/**", "**.md"]
   release:
     types: [published]
+  pull_request:
+    paths: ["server/**", "Dockerfile", "docker-compose.yml", "tests/server_test.sh"]
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write   # ghcr.io 에 이미지 올리기
 
 jobs:
   image:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write   # ghcr.io 에 이미지 올리기 (PR 에서는 올리지 않음)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: docker/login-action@v3
+      - name: Build
+        run: docker build -t doc-converter-kr:test .
+
+      - name: Test (security settings and conversion)
+        run: |
+          curl -fsSL -o /tmp/sample.hwp "https://raw.githubusercontent.com/edwardkim/rhwp/981ce66b4183b13c1a3b5907e04a8969c8c42034/samples/2010-01-06.hwp"
+          tests/server_test.sh doc-converter-kr:test /tmp/sample.hwp
+
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        if: github.event_name != 'pull_request'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - id: meta
-        uses: docker/metadata-action@v5
+        if: github.event_name != 'pull_request'
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
 
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Push
+        if: github.event_name != 'pull_request'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          for t in $TAGS; do
+            docker tag doc-converter-kr:test "$t"
+            docker push "$t"
+          done

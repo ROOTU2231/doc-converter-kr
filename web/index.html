@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 보안: 이 사이트의 파일만 실행·불러오기 (외부 스크립트·추적 도구 차단) -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>문서 변환기 — 한글·워드·PPT ↔ PDF, 한글 → 워드</title>
 <meta name="description" content="한글(HWP)·워드·파워포인트 파일을 PDF로, PDF를 한글·워드·파워포인트로 바꿔요. 설치 없이, 파일을 어디에도 올리지 않고 브라우저 안에서 변환합니다.">
 <!-- 워드·PPT 변환 엔진이 SharedArrayBuffer 를 쓰려면 필요 (처음 한 번 페이지가 새로 고쳐질 수 있어요) -->
@@ -102,9 +105,17 @@
       <li>카카오톡 등에서 받은 한글 파일을 바로 PDF로 바꾸는 앱도 있어요. <a href="https://github.com/ROOTU2231/doc-converter-kr/releases/latest">APK 받기</a></li>
     </ul>
 
-    <p style="margin-top:20px">오픈소스 · <a href="https://github.com/ROOTU2231/doc-converter-kr">GitHub</a> ·
-      변환 엔진 <a href="https://github.com/edwardkim/rhwp">rhwp</a>,
-      <a href="https://github.com/matbeedotcom/libreoffice-document-converter">LibreOffice WebAssembly</a></p>
+    <h2>이용 안내</h2>
+    <ul>
+      <li>변환 결과는 원본과 다를 수 있어요. 제출·계약용 문서는 결과를 꼭 직접 확인하세요. (보증 없음)</li>
+      <li>변환할 권리가 있는 문서만 변환하세요. 암호·배포용·DRM 문서는 변환하지 않아요.</li>
+      <li>파일을 수집하지 않고, 쿠키·방문 통계도 쓰지 않아요.</li>
+    </ul>
+
+    <p style="margin-top:20px"><a href="licenses.html">이용 안내 · 개인정보 · 오픈소스 라이선스</a> ·
+      <a href="https://github.com/ROOTU2231/doc-converter-kr">GitHub (GPL-3.0)</a></p>
+    <p style="font-size:.8rem">본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+      한글·한컴오피스는 (주)한글과컴퓨터의, Word·PowerPoint·Excel 은 Microsoft 의 상표이며, 이 사이트는 두 회사와 관계없는 비공식 오픈소스입니다.</p>
   </section>
 </main>
 <script type="module" src="app.js"></script>

@@ -26,6 +26,10 @@ COPY server/ .
 
 RUN useradd --create-home --uid 1000 app
 USER app
+ENV HOME=/tmp
 
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD ["/venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=4)"]
+# 컨테이너 안에서는 모든 주소에서 받되, 바깥으로는 docker-compose.yml 이 127.0.0.1 에만 연다
 CMD ["/venv/bin/uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

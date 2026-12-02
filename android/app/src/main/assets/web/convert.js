@@ -1,4 +1,6 @@
 // 안드로이드 앱용 연결 코드: 앱(Kotlin) ↔ 변환 엔진(hwp-pdf.js)
+// 본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+// SPDX-License-Identifier: GPL-3.0-or-later
 //
 // 1. 앱이 고른 파일을 /input 주소로 넘겨 준다.
 // 2. hwp-pdf.js 가 PDF 로, hwp-docx.js 가 워드(DOCX)로 바꾼다.

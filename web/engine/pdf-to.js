@@ -1,4 +1,6 @@
 // PDF → 한글(HWP/HWPX)·워드(DOCX)·파워포인트(PPTX)
+// 본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+// SPDX-License-Identifier: GPL-3.0-or-later
 //
 // - HWP/HWPX: rhwp 의 PDF 가져오기로 한글 문서를 만든다.
 //     layout 'fidelity' = 원본 모양 그대로(글상자 배치), 'editable' = 문단으로 흐르게(고치기 쉬움)

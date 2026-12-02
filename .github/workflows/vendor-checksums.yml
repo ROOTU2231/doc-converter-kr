@@ -31,10 +31,10 @@ jobs:
           echo "=== BEGIN vendor-checksums"
           for f in rhwp.js rhwp_bg.wasm LICENSE; do echo "$(sha256sum rhwp-$f | cut -d' ' -f1)  rhwp@$RHWP/$f"; done
           p() { [ -f "$NM/$2" ] && echo "$(sha256sum "$NM/$2" | cut -d' ' -f1)  $1@$3/${2#*/}"; }
-          sum() { local pkg=$1 ver=$2; shift 2; for f in "$@"; do [ -f "$NM/$pkg/$f" ] && echo "$(sha256sum "$NM/$pkg/$f" | cut -d' ' -f1)  $pkg@$ver/$f"; done; }
+          sum() { local pkg=$1 ver=$2; shift 2; for f in "$@"; do [ -f "$NM/$pkg/$f" ] && echo "$(sha256sum "$NM/$pkg/$f" | cut -d' ' -f1)  $pkg@$ver/$f"; done; true; }
           sum jszip "$JSZIP_VERSION" dist/jszip.min.js LICENSE.markdown
           sum pptxgenjs "$PPTXGEN_VERSION" dist/pptxgen.bundle.js LICENSE
           sum coi-serviceworker "$COI_VERSION" coi-serviceworker.min.js coi-serviceworker.js LICENSE
           sum @matbee/libreoffice-converter "$LO_VERSION" dist/browser.js dist/browser.worker.global.js wasm/soffice.js \
-            wasm/soffice.worker.js wasm/soffice.wasm wasm/soffice.data LICENSE LICENSE.md NOTICE
+            wasm/soffice.worker.js wasm/soffice.wasm wasm/soffice.data LICENSE LICENSE.md NOTICE || true
           echo "=== END vendor-checksums"

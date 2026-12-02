@@ -1,4 +1,6 @@
 // 한글(HWP/HWPX) → 워드(DOCX) — 안드로이드 앱과 웹 버전이 함께 쓴다.
+// 본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.
+// SPDX-License-Identifier: GPL-3.0-or-later
 //
 // - HWPX: 파일 안의 XML 을 그대로 읽어 워드 문서로 옮긴다.
 // - HWP : rhwp 로 열어 HWPX 로 바꾼 뒤 같은 방법으로 옮긴다.

@@ -1,0 +1,18 @@
+# 외부 엔진 파일의 SHA-256 (공급망 공격 방지)
+# 웹 빌드(web/build.sh)와 앱 빌드(android/app/build.gradle.kts)가 내려받은 파일을 이 값과 비교하고, 다르면 빌드를 멈춘다.
+# 버전을 올릴 때: Actions → "Vendor checksums (dev)" 를 실행해 새 값을 얻고, 출처를 확인한 뒤 여기에 반영한다.
+75eaf7070854c66d31b2223558a4128d05d00dff46b51051ec943cfe250c6365  rhwp@0.9.1/rhwp.js
+e2e56dfd387ffee5b0995d23e4a0086001407f12a045820eb61bd6a506c9abc1  rhwp@0.9.1/rhwp_bg.wasm
+1c3a7d5643b163a3ead4965e1bea33b832caee5bfca265efe42afcd7bc696b5b  rhwp@0.9.1/LICENSE
+acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e  jszip@3.10.1/dist/jszip.min.js
+566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4  jszip@3.10.1/LICENSE.markdown
+4fb9eac5cfefb213e2d8743c2b7151025f31bfb3f834c73c12062916daa0f3f8  pptxgenjs@4.0.1/dist/pptxgen.bundle.js
+7a2bfe96150786ed1908b8e63f98ebab88875c1e79e28faff6649e0f11f77e52  pptxgenjs@4.0.1/LICENSE
+03d2f35be3249f5eeb4e214c5daf2be8067e2b24630aaef26a1247b723f2d05d  coi-serviceworker@0.1.7/coi-serviceworker.min.js
+3ee2c88cec9f3036fd4b0cba94e94485bb8b4673be7b8e0f3b1496c5baff75cb  coi-serviceworker@0.1.7/LICENSE
+5650066a959e9f8c80722830405afbc0879a0ab98a2f2684aeed75ecb80fd6bc  @matbee/libreoffice-converter@2.7.2/dist/browser.js
+9401aff2213772d7114fe417e3f34eb359905ae3a4e94a735644d926d593e276  @matbee/libreoffice-converter@2.7.2/dist/browser.worker.global.js
+b67acadcb30171e6ec018754fcbe5b527443a3ef1c84f352e29aecff6d210e43  @matbee/libreoffice-converter@2.7.2/wasm/soffice.js
+458bc142e7f837baf44a2d186a0b65b0a11ece760e5dab79ebca2789c9feeef5  @matbee/libreoffice-converter@2.7.2/wasm/soffice.worker.js
+ea3d8f3b69bd1e586a8ea973e0dfa61c758612fcc529dc94ac2e30519f8b4f7b  @matbee/libreoffice-converter@2.7.2/wasm/soffice.wasm
+8f4e98aa67e108e161cecc7906d7ac0dd3941ef9347f999c3b9dbc049f165020  @matbee/libreoffice-converter@2.7.2/wasm/soffice.data

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>이용 안내 · 개인정보 · 오픈소스 라이선스 — 문서 변환기</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1d2129; --muted:#6b7280; --accent:#2563eb; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111318; --card:#1b1e25; --text:#e8eaed; --muted:#9aa0a6; --line:#2d313a; } }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+         background:var(--bg); color:var(--text); line-height:1.6; }
+  main { max-width:760px; margin:0 auto; padding:36px 20px 56px; }
+  h1 { font-size:1.5rem; } h2 { font-size:1.1rem; margin-top:32px; }
+  a { color:var(--accent); }
+  table { border-collapse:collapse; width:100%; font-size:.9rem; background:var(--card); }
+  th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .muted { color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="./">← 변환기로 돌아가기</a></p>
+  <h1>이용 안내 · 개인정보 · 오픈소스 라이선스</h1>
+
+  <h2>이용 안내</h2>
+  <ul>
+    <li>이 변환기는 개인이 만든 <b>비공식 오픈소스</b>이며, (주)한글과컴퓨터·Microsoft 와 관계가 없습니다.</li>
+    <li>변환 결과는 원본과 다를 수 있습니다. 공문서·계약서·제출 서류처럼 중요한 문서는 <b>변환 결과를 꼭 직접 확인</b>한 뒤 사용하세요.
+        이 소프트웨어는 GPL-3.0 에 따라 "있는 그대로" 제공되며, 어떠한 보증도 하지 않습니다.</li>
+    <li>변환할 권리가 있는 문서만 변환하세요. 다른 사람의 저작물을 바꾸거나 배포할 때의 책임은 이용자에게 있습니다.</li>
+    <li>암호가 걸린 문서, 한글 "배포용 문서", DRM 으로 보호된 문서는 변환하지 않습니다. 이 프로그램은 기술적 보호 조치를 우회하는 기능이 없습니다.</li>
+  </ul>
+
+  <h2>개인정보</h2>
+  <ul>
+    <li><b>파일은 어디에도 올라가지 않습니다.</b> 모든 변환은 이 브라우저 안에서 이루어지고, 운영자는 파일 내용이나 파일 이름을 받지 않습니다.</li>
+    <li>회원가입·로그인·쿠키·방문자 분석(통계) 도구를 쓰지 않습니다.</li>
+    <li>변환 엔진은 다음 방문 때 빨리 열리도록 이 브라우저의 저장 공간(Cache Storage)에 보관됩니다. 브라우저 설정에서 사이트 데이터를 지우면 함께 지워집니다.</li>
+    <li>이 사이트는 GitHub Pages 로 제공되며, 접속 기록(IP 주소 등)은 GitHub 이 <a href="https://docs.github.com/ko/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub 개인정보 처리방침</a>에 따라 처리합니다.</li>
+    <li>"버그 신고" 를 누르면 GitHub 이슈 작성 화면에 브라우저 종류·운영체제·오류 메시지가 미리 채워집니다. 제출 전에 직접 확인·수정할 수 있고, 제출한 내용은 공개됩니다.</li>
+  </ul>
+
+  <h2>한글 문서 형식 · 상표</h2>
+  <ul>
+    <li>본 제품은 한글과컴퓨터의 한/글 문서 파일(.hwp) 공개 문서를 참고하여 개발하였습니다.</li>
+    <li>HWPX 처리는 개방형 워드프로세서 마크업 언어(OWPML) 문서 구조 KS X 6101 을 참고하였습니다.</li>
+    <li>한글, 한컴오피스는 (주)한글과컴퓨터의 상표입니다. Microsoft Word, PowerPoint, Excel 은 Microsoft Corporation 의 상표입니다.
+        이 사이트는 파일 형식을 설명하기 위해서만 이 이름들을 씁니다.</li>
+  </ul>
+
+  <h2>오픈소스 라이선스</h2>
+  <p>이 변환기는 <a href="licenses/doc-converter-kr-GPL-3.0.txt">GPL-3.0</a> 으로 배포되며, 소스 코드는
+     <a href="https://github.com/ROOTU2231/doc-converter-kr">github.com/ROOTU2231/doc-converter-kr</a> 에 있습니다. 함께 쓰는 구성 요소:</p>
+  <table>
+    <tr><th>구성 요소</th><th>쓰임</th><th>라이선스</th></tr>
+    <tr><td><a href="https://github.com/edwardkim/rhwp">rhwp</a></td><td>한글 문서 읽기·그리기, PDF 가져오기</td><td><a href="licenses/rhwp-MIT.txt">MIT</a></td></tr>
+    <tr><td><a href="https://www.libreoffice.org/">LibreOffice</a> (WebAssembly 빌드: <a href="https://github.com/matbeedotcom/libreoffice-document-converter">libreoffice-document-converter</a>)</td>
+        <td>워드·PPT·엑셀 → PDF</td><td><a href="licenses/MPL-2.0.txt">MPL-2.0</a> · <a href="lo/SOURCE.txt">소스 받는 곳</a></td></tr>
+    <tr><td><a href="https://github.com/gitbrent/PptxGenJS">PptxGenJS</a></td><td>PDF → 파워포인트</td><td><a href="licenses/pptxgenjs-MIT.txt">MIT</a></td></tr>
+    <tr><td><a href="https://github.com/Stuk/jszip">JSZip</a></td><td>압축 파일 읽기·쓰기</td><td><a href="licenses/jszip-MIT.md">MIT</a> (MIT 또는 GPLv3 중 선택)</td></tr>
+    <tr><td><a href="https://github.com/gzuidhof/coi-serviceworker">coi-serviceworker</a></td><td>브라우저 격리 설정</td><td><a href="licenses/coi-serviceworker-MIT.txt">MIT</a></td></tr>
+    <tr><td>나눔고딕·나눔명조 (NAVER)</td><td>워드·PPT 변환용 한글 글꼴</td><td><a href="licenses/Nanum-OFL-1.1.txt">SIL OFL 1.1</a></td></tr>
+  </table>
+  <p class="muted">PDF 로 바꿀 때 글꼴 일부가 결과 PDF 에 들어갈 수 있으며, OFL 에 따라 결과 문서에는 제한이 없습니다.</p>
+
+  <h2>문의</h2>
+  <p>버그·요청은 <a href="https://github.com/ROOTU2231/doc-converter-kr/issues">GitHub 이슈</a>로,
+     보안 문제는 공개 이슈 대신 <a href="https://github.com/ROOTU2231/doc-converter-kr/security">보안 정책</a>의 방법으로 알려 주세요.</p>
+</main>
+</body>
+</html>

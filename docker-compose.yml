@@ -3,9 +3,19 @@ services:
     build: .
     image: doc-converter-kr
     ports:
-      - "8000:8000"
+      # 내 PC 에서만 접속 가능 (같은 와이파이의 다른 기기에서는 접속 불가). 다른 기기에서도 쓰려면 README 참고.
+      - "127.0.0.1:8000:8000"
     environment:
       MAX_UPLOAD_MB: "50"
       CONVERT_TIMEOUT_SEC: "120"
       MAX_PARALLEL: "2"
+    # 보안 강화: 권한 최소화, 읽기 전용 파일 시스템(임시 폴더만 쓰기 가능), 자원 제한
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    pids_limit: 256
     restart: unless-stopped
