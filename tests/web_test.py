@@ -84,6 +84,21 @@ def emit(name, images, labels):
 failures = []
 
 
+def wait_js(page, fn, arg=None, timeout=600):
+    """page.wait_for_function 대신: 사이트의 CSP 가 eval 을 막으므로 evaluate 로 직접 확인한다"""
+    import time
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if (page.evaluate(fn, arg) if arg is not None else page.evaluate(fn)):
+                return
+        except Exception as e:
+            if "Execution context was destroyed" not in str(e) and "navigat" not in str(e):
+                raise
+        time.sleep(0.5)
+    raise TimeoutError("기다리는 상태가 되지 않음: " + fn[:120])
+
+
 def check(cond, msg):
     print(("✓ " if cond else "✗ ") + msg, flush=True)
     if not cond:
@@ -101,21 +116,20 @@ with sync_playwright() as p:
 
     page.goto(base + "/")
     # coi-serviceworker 가 설치되면 한 번 새로 고침된다
-    page.wait_for_function("window.crossOriginIsolated === true", timeout=60_000)
+    wait_js(page, "window.crossOriginIsolated === true", timeout=60)
     check(True, "cross-origin isolated (coi-serviceworker 동작)")
 
     # ---- 오피스 → PDF (자동)
     to_pdf = ["한글샘플.docx", "한글샘플.doc", "발표샘플.pptx", "발표샘플.ppt"]
     page.set_input_files("#pick", [str(samples / n) for n in to_pdf])
-    page.wait_for_function(f"document.querySelectorAll('.row.ok, .row.err').length >= {len(to_pdf)}")
+    wait_js(page, f"document.querySelectorAll('.row.ok, .row.err').length >= {len(to_pdf)}")
 
     def click_and_wait(file_name, label):
         row = page.locator(".row", has_text=file_name)
         n_before = row.locator(".links a").count()
         row.get_by_role("button", name=label).click()
-        page.wait_for_function(
-            "([f, n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.querySelector('.name').textContent === f);"
-            " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", arg=[file_name, n_before])
+        wait_js(page, "([f, n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.querySelector('.name').textContent === f);"
+            " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", [file_name, n_before])
 
     # ---- 한글 → PDF / 워드 (형식 선택)
     hwp_files = ["2010-01-06.hwp", "보고서양식.hwpx"]
@@ -130,18 +144,16 @@ with sync_playwright() as p:
     for label in ["한글 (HWP)", "한글 (HWPX)", "워드 (DOCX)", "파워포인트 (PPTX)"]:
         n_before = pdf_row.locator(".links a").count()
         pdf_row.get_by_role("button", name=label).click()
-        page.wait_for_function(
-            "([n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.textContent.includes('업무계획.pdf'));"
-            " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", arg=[n_before])
+        wait_js(page, "([n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.textContent.includes('업무계획.pdf'));"
+            " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", [n_before])
         if "err" in (pdf_row.get_attribute("class") or ""):
             break
     # "편집하기 쉽게" HWP
     pdf_row.locator("input[type=checkbox]").check()
     n_before = pdf_row.locator(".links a").count()
     pdf_row.get_by_role("button", name="한글 (HWP)").click()
-    page.wait_for_function(
-        "([n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.textContent.includes('업무계획.pdf'));"
-        " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", arg=[n_before])
+    wait_js(page, "([n]) => { const r = [...document.querySelectorAll('.row')].find(x => x.textContent.includes('업무계획.pdf'));"
+        " return r && (r.querySelectorAll('.links a').length > n || r.classList.contains('err')); }", [n_before])
 
     page.screenshot(path=str(out / "screen.png"), full_page=True)
 
