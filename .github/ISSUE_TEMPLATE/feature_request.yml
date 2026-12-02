@@ -1,0 +1,40 @@
+name: 💡 기능 요청
+description: 이런 기능이 있으면 좋겠어요
+title: "[요청] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        어떤 기능이든 편하게 적어 주세요. 비슷한 요청이 이미 있다면 👍 를 눌러 주셔도 큰 도움이 돼요.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 어디에 필요한 기능인가요?
+      options:
+        - 웹 버전
+        - 안드로이드 앱
+        - PC용 변환기 (Docker)
+        - 전체
+    validations:
+      required: true
+
+  - type: textarea
+    id: request
+    attributes:
+      label: 어떤 기능이 있으면 좋겠나요?
+      placeholder: 예) 여러 파일을 하나의 PDF로 합쳐서 받고 싶어요.
+    validations:
+      required: true
+
+  - type: textarea
+    id: why
+    attributes:
+      label: 어떤 상황에서 필요한가요? (선택)
+      placeholder: 예) 수업 자료 여러 개를 굿노트에 한 번에 넣어서 필기하려고요.
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 사용 환경 (선택)

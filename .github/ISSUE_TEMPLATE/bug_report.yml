@@ -1,0 +1,55 @@
+name: 🐞 버그 신고
+description: 변환이 안 되거나, 결과가 이상하거나, 앱·웹이 제대로 동작하지 않아요
+title: "[버그] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        알려 주셔서 고마워요! 아래 내용을 채워 주시면 원인을 찾기 쉬워요.
+        ⚠️ **여기에 올린 내용과 파일은 누구나 볼 수 있어요.** 개인정보가 담긴 문서는 올리지 마세요.
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 어디서 사용했나요?
+      options:
+        - 웹 버전
+        - 안드로이드 앱
+        - PC용 변환기 (Docker)
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 어떤 문제가 있었나요?
+      description: 무엇을 했고, 어떻게 됐는지 적어 주세요. 오류 메시지가 있었다면 그대로 붙여 주세요.
+      placeholder: |
+        예) 표가 있는 hwp 파일을 변환했더니 표 오른쪽이 잘려서 나와요.
+        예) "한글 파일을 열 수 없어요" 라는 메시지가 떠요.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 원래는 어떻게 나와야 하나요? (선택)
+      description: 한컴오피스에서 본 모양 등을 적어 주시거나 스크린샷을 붙여 주세요.
+
+  - type: textarea
+    id: file
+    attributes:
+      label: 문제가 생긴 파일 (선택)
+      description: |
+        같은 문제가 생기는 파일을 끌어다 놓으면 첨부돼요. (hwp 파일은 ZIP으로 압축해서 올려 주세요)
+        공개해도 괜찮은 파일만 올려 주세요. 어렵다면 "표가 많은 공문서" 처럼 어떤 문서인지만 적어 주셔도 돼요.
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: 사용 환경
+      description: 앱·웹의 신고 버튼으로 들어왔다면 자동으로 채워져 있어요. 그대로 두시면 돼요.
+      placeholder: |
+        예) 갤럭시 S23 / Android 14 / 앱 0.2.0
+        예) Windows 11 / Chrome

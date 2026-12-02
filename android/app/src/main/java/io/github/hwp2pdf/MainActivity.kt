@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var currentName = ""
     private var busy = false
     private var lastPdf: Uri? = null
+    private var lastError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
             startActivityForResult(intent, REQ_PICK)
         }
         openButton.setOnClickListener { lastPdf?.let(::openPdf) }
+        findViewById<TextView>(R.id.report).setOnClickListener { openIssue() }
 
         setupEngine()
         if (savedInstanceState == null) handleIncoming(intent)
@@ -249,6 +251,7 @@ class MainActivity : Activity() {
     }
 
     private fun onConverted(pdf: Uri) {
+        lastError = null
         setBusy(false)
         currentInput = null
         lastPdf = pdf
@@ -258,6 +261,7 @@ class MainActivity : Activity() {
     }
 
     private fun onFailed(message: String) {
+        lastError = message
         setBusy(false)
         currentInput = null
         pending = null
@@ -294,6 +298,29 @@ class MainActivity : Activity() {
         }
     }
 
+    /** GitHub 이슈 작성 화면 열기. 마지막 변환이 실패했다면 버그 신고에 오류 메시지를 채워 둔다. */
+    private fun openIssue() {
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        val env = "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} / 앱 $version"
+        val error = lastError
+        val uri = Uri.parse("$REPO/issues/new").buildUpon()
+            .appendQueryParameter("template", "bug_report.yml")
+            .appendQueryParameter("platform", "안드로이드 앱")
+            .appendQueryParameter("environment", env)
+            .apply {
+                if (error != null) {
+                    appendQueryParameter("title", "[버그] 변환 실패")
+                    appendQueryParameter("what-happened", "파일을 변환하려고 했는데 실패했어요.\n\n오류 메시지:\n$error")
+                }
+            }
+            .build()
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            toast("브라우저를 열 수 없어요. $REPO/issues 에서 신고해 주세요.")
+        }
+    }
+
     private fun displayName(uri: Uri): String? {
         if (uri.scheme == "file") return uri.lastPathSegment
         return runCatching {
@@ -320,5 +347,6 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK = 1
         private const val HOST = "appassets.androidplatform.net"
+        private const val REPO = "https://github.com/ROOTU2231/hwp2pdf"
     }
 }

@@ -50,6 +50,25 @@
             android:text="@string/open_pdf"
             android:visibility="gone" />
 
+        <TextView
+            android:id="@+id/report"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:padding="8dp"
+            android:text="@string/report"
+            android:textColor="?android:attr/colorAccent"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/report_hint"
+            android:textColor="?android:attr/textColorSecondary"
+            android:textSize="13sp" />
+
         <!-- 변환 엔진 (화면에는 보이지 않음) -->
         <WebView
             android:id="@+id/engine"

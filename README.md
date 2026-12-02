@@ -125,6 +125,20 @@ docker compose down
 
 ---
 
+## 버그 신고 · 기능 요청
+
+문제가 있거나 원하는 기능이 있으면 **GitHub 이슈**로 알려 주세요. (GitHub 계정이 필요해요)
+
+- 🐞 [버그 신고](https://github.com/ROOTU2231/hwp2pdf/issues/new?template=bug_report.yml) — 변환이 안 되거나 결과가 이상할 때
+- 💡 [기능 요청](https://github.com/ROOTU2231/hwp2pdf/issues/new?template=feature_request.yml) — 이런 기능이 있으면 좋겠을 때
+
+웹 버전 화면 아래쪽과 안드로이드 앱의 **문의 · 버그 신고** 버튼으로 들어가면 사용 환경(기기, 브라우저, 앱 버전)이 자동으로 채워져요.
+변환에 실패했다면 오류 메시지도 함께 들어가요.
+
+> 이슈에 올린 내용과 파일은 누구나 볼 수 있어요. 개인정보가 담긴 문서는 올리지 마세요.
+
+---
+
 ## 개발자용 정보
 
 ### 구조

@@ -67,6 +67,13 @@
       <li>복잡한 표나 특수 글꼴은 한컴오피스에서 본 모양과 조금 다를 수 있어요.</li>
     </ul>
 
+    <h2>버그 신고 · 기능 요청</h2>
+    <ul>
+      <li>변환이 안 되거나 결과가 이상하면 <a id="report-bug" href="https://github.com/ROOTU2231/hwp2pdf/issues/new?template=bug_report.yml" target="_blank" rel="noopener">버그 신고</a>,
+          있었으면 하는 기능은 <a id="report-feature" href="https://github.com/ROOTU2231/hwp2pdf/issues/new?template=feature_request.yml" target="_blank" rel="noopener">기능 요청</a>으로 알려 주세요.</li>
+      <li>GitHub 계정이 필요해요. 올린 내용은 누구나 볼 수 있으니 개인정보가 담긴 문서는 올리지 마세요.</li>
+    </ul>
+
     <h2>안드로이드 앱</h2>
     <ul>
       <li>카카오톡 등에서 받은 한글 파일을 바로 PDF로 바꾸는 앱도 있어요. <a href="https://github.com/ROOTU2231/hwp2pdf/releases/latest">APK 받기</a></li>
@@ -117,7 +124,7 @@
         engine.className = 'err';
         return;
       }
-      fail(current.row, msg);
+      fail(current.row, msg, current.file.name);
       finishCurrent();
     },
   };
@@ -145,7 +152,7 @@
       const bytes = new Uint8Array(await current.file.arrayBuffer());
       await window.convertBytes(bytes, current.file.name);
     } catch (e) {
-      if (current) { fail(current.row, String(e?.message || e)); finishCurrent(); }
+      if (current) { fail(current.row, String(e?.message || e), current.file.name); finishCurrent(); }
     }
   }
 
@@ -163,7 +170,37 @@
     return { li, state };
   }
 
-  function fail(row, msg) { row.li.classList.add('err'); row.state.textContent = msg; }
+  function fail(row, msg, fileName) {
+    row.li.classList.add('err');
+    row.state.textContent = msg;
+    if (fileName) {
+      const a = document.createElement('a');
+      a.href = issueUrl('bug_report.yml', {
+        title: '[버그] 변환 실패: ' + fileName.replace(/^.*\./, '.') + ' 파일',
+        'what-happened': `파일을 변환하려고 했는데 실패했어요.\n\n오류 메시지:\n${msg}`,
+      });
+      a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = '신고';
+      row.li.append(a);
+    }
+  }
+
+  // GitHub 이슈 작성 화면 주소 (사용 환경을 미리 채워 둔다)
+  function issueUrl(template, fields = {}) {
+    const q = new URLSearchParams({ template, platform: '웹 버전', environment: environment(), ...fields });
+    return 'https://github.com/ROOTU2231/hwp2pdf/issues/new?' + q.toString();
+  }
+
+  function environment() {
+    const ua = navigator.userAgent;
+    const os = /Android [\d.]+/.exec(ua)?.[0] || /iPhone OS [\d_]+/.exec(ua)?.[0]?.replace(/_/g, '.') ||
+               /Windows NT [\d.]+/.exec(ua)?.[0] || /Mac OS X [\d_]+/.exec(ua)?.[0]?.replace(/_/g, '.') || (/Linux/.test(ua) ? 'Linux' : '');
+    const br = /(Edg|SamsungBrowser|Whale|Firefox|Chrome|Version)\/[\d.]+/.exec(ua)?.[0] || '';
+    return `웹 버전 / ${os} / ${br.replace('Version/', 'Safari ')}\n${ua}`;
+  }
+
+  document.getElementById('report-bug').href = issueUrl('bug_report.yml');
+  document.getElementById('report-feature').href = issueUrl('feature_request.yml');
 })();
 </script>
 <script type="module" src="convert.js"></script>

@@ -5,4 +5,6 @@
     <string name="pick">한글 파일 선택</string>
     <string name="open_pdf">PDF 열기</string>
     <string name="idle">파일을 고르거나, 다른 앱에서 한글 파일을 이 앱으로 공유하세요.\n인터넷 없이 휴대폰 안에서 바로 변환하고, PDF는 다운로드/HWP2PDF 폴더에 저장돼요.</string>
+    <string name="report">문의 · 버그 신고 · 기능 요청</string>
+    <string name="report_hint">GitHub 이슈 화면이 열려요. (GitHub 계정 필요, 올린 내용은 공개돼요)</string>
 </resources>
