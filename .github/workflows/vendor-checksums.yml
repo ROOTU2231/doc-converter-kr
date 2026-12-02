@@ -1,0 +1,40 @@
+name: Vendor checksums (dev)
+
+# 개발용: 외부 엔진 파일들의 SHA-256 을 계산해 vendor-checksums.txt 형식으로 출력한다.
+# 엔진 버전을 올릴 때 실행해서, 결과를 검토한 뒤 vendor-checksums.txt 에 반영한다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checksums:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Compute
+        run: |
+          RHWP=$(grep -oP 'val rhwpVersion = "\K[^"]+' android/app/build.gradle.kts)
+          eval "$(grep -E '^(LO_VERSION|JSZIP_VERSION|PPTXGEN_VERSION|COI_VERSION)=' web/build.sh | sed 's/ *#.*//')"
+          mkdir -p /tmp/v && cd /tmp/v
+          for f in rhwp.js rhwp_bg.wasm LICENSE; do curl -fsSL -o "rhwp-$f" "https://cdn.jsdelivr.net/npm/@rhwp/core@$RHWP/$f"; done
+          npm init -y >/dev/null
+          npm install --silent --no-audit --no-fund "@matbee/libreoffice-converter@$LO_VERSION" "jszip@$JSZIP_VERSION" \
+            "pptxgenjs@$PPTXGEN_VERSION" "coi-serviceworker@$COI_VERSION"
+          NM=node_modules
+          echo "=== package root files"
+          ls $NM/@matbee/libreoffice-converter $NM/coi-serviceworker $NM/pptxgenjs $NM/jszip
+          echo "=== BEGIN vendor-checksums"
+          for f in rhwp.js rhwp_bg.wasm LICENSE; do echo "$(sha256sum rhwp-$f | cut -d' ' -f1)  rhwp@$RHWP/$f"; done
+          p() { [ -f "$NM/$2" ] && echo "$(sha256sum "$NM/$2" | cut -d' ' -f1)  $1@$3/${2#*/}"; }
+          sum() { local pkg=$1 ver=$2; shift 2; for f in "$@"; do [ -f "$NM/$pkg/$f" ] && echo "$(sha256sum "$NM/$pkg/$f" | cut -d' ' -f1)  $pkg@$ver/$f"; done; }
+          sum jszip "$JSZIP_VERSION" dist/jszip.min.js LICENSE.markdown
+          sum pptxgenjs "$PPTXGEN_VERSION" dist/pptxgen.bundle.js LICENSE
+          sum coi-serviceworker "$COI_VERSION" coi-serviceworker.min.js coi-serviceworker.js LICENSE
+          sum @matbee/libreoffice-converter "$LO_VERSION" dist/browser.js dist/browser.worker.global.js wasm/soffice.js \
+            wasm/soffice.worker.js wasm/soffice.wasm wasm/soffice.data LICENSE LICENSE.md NOTICE
+          echo "=== END vendor-checksums"
