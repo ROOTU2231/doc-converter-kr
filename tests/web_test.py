@@ -195,11 +195,16 @@ with sync_playwright() as p:
             continue
         links = row.locator(".links a")
         for j in range(links.count()):
-            with page.expect_download() as dl:
-                links.nth(j).click()
-            fname = dl.value.suggested_filename
+            # 브라우저 다운로드 이벤트는 같은 이름의 파일이 이어지면 가끔 오지 않아서,
+            # 링크(blob:)의 내용을 페이지 안에서 직접 읽어 온다.
+            fname, b64 = links.nth(j).evaluate("""async (a) => {
+                const buf = new Uint8Array(await (await fetch(a.href)).arrayBuffer());
+                let s = '';
+                for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+                return [a.download, btoa(s)];
+            }""")
             target = out / f"{Path(name).stem}__{j}__{fname}"
-            dl.value.save_as(target)
+            target.write_bytes(base64.b64decode(b64))
             results.setdefault(name, []).append(target)
             print(f"  {name} → {fname} ({target.stat().st_size // 1024}KB) [{links.nth(j).inner_text()}]", flush=True)
 
