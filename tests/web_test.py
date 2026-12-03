@@ -118,6 +118,8 @@ with sync_playwright() as p:
     # coi-serviceworker 가 설치되면 한 번 새로 고침된다
     wait_js(page, "window.crossOriginIsolated === true", timeout=60)
     check(True, "cross-origin isolated (coi-serviceworker 동작)")
+    mail = page.get_attribute("#report-email", "href") or ""
+    check(mail.startswith("mailto:khyoo0102@gmail.com?subject=") and "body=" in mail, "이메일 신고 링크")
 
     # ---- 오피스 → PDF (자동)
     to_pdf = ["한글샘플.docx", "한글샘플.doc", "발표샘플.pptx", "발표샘플.ppt"]

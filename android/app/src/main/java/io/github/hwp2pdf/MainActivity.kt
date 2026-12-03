@@ -84,7 +84,7 @@ class MainActivity : Activity() {
         formatGroup.setOnCheckedChangeListener { _, id ->
             prefs().edit().putString(KEY_FORMAT, if (id == R.id.format_docx) "docx" else "pdf").apply()
         }
-        findViewById<TextView>(R.id.report).setOnClickListener { openIssue() }
+        findViewById<TextView>(R.id.report).setOnClickListener { chooseReport() }
         findViewById<TextView>(R.id.notices).setOnClickListener { showNotices() }
 
         setupEngine()
@@ -385,10 +385,47 @@ class MainActivity : Activity() {
         }
     }
 
+    /** 신고 방법 고르기: GitHub 계정이 없어도 이메일로 보낼 수 있다 */
+    private fun chooseReport() {
+        AlertDialog.Builder(this)
+            .setTitle("어떻게 알려 주실래요?")
+            .setItems(arrayOf(
+                "이메일로 보내기 (계정 없이, 내용은 운영자만 봐요)",
+                "GitHub 이슈로 올리기 (GitHub 계정 필요, 공개돼요)",
+            )) { _, which -> if (which == 0) sendEmail() else openIssue() }
+            .setNegativeButton("닫기", null)
+            .show()
+    }
+
+    private fun reportEnvironment(): String {
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+        return "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} / 앱 $version"
+    }
+
+    /** 메일 앱을 열고 제목·본문(사용 환경, 마지막 오류)을 채워 둔다. 보내기 전에 직접 고칠 수 있다. */
+    private fun sendEmail() {
+        val error = lastError
+        val body = buildString {
+            append("무슨 일이 있었나요? (버그 / 기능 요청):\n\n\n")
+            append("---- 아래는 자동으로 채운 정보예요. 빼고 싶으면 지워도 돼요 ----\n")
+            append("사용 환경: ${reportEnvironment()}\n")
+            if (error != null) append("마지막 오류: $error\n")
+        }
+        val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
+            putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL))
+            putExtra(Intent.EXTRA_SUBJECT, if (error != null) "[문서 변환기] 변환 실패 신고" else "[문서 변환기] 문의")
+            putExtra(Intent.EXTRA_TEXT, body)
+        }
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            toast("메일 앱이 없어요. $EMAIL 로 보내 주세요.")
+        }
+    }
+
     /** GitHub 이슈 작성 화면 열기. 마지막 변환이 실패했다면 버그 신고에 오류 메시지를 채워 둔다. */
     private fun openIssue() {
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
-        val env = "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} / 앱 $version"
+        val env = reportEnvironment()
         val error = lastError
         val uri = Uri.parse("$REPO/issues/new").buildUpon()
             .appendQueryParameter("template", "bug_report.yml")
@@ -461,5 +498,6 @@ class MainActivity : Activity() {
         private const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val HOST = "appassets.androidplatform.net"
         private const val REPO = "https://github.com/ROOTU2231/doc-converter-kr"
+        private const val EMAIL = "khyoo0102@gmail.com"   // 계정 없이 받는 문의·버그 신고
     }
 }

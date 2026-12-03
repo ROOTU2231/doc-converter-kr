@@ -209,8 +209,14 @@ function makeRow(name) {
           'what-happened': `파일(${ext(fileName)})을 변환하려고 했는데 실패했어요.\n\n오류 메시지:\n${msg}`,
         });
         errorLink.target = '_blank'; errorLink.rel = 'noopener';
-        errorLink.textContent = '신고';
+        errorLink.textContent = '신고(GitHub)';
         links.append(errorLink);
+        const mail = document.createElement('a');
+        mail.href = mailUrl('[문서 변환기] 변환 실패 신고', `파일(${ext(fileName)})을 변환하려고 했는데 실패했어요.\n\n오류 메시지:\n${msg}`);
+        mail.textContent = '신고(이메일)';
+        links.append(mail);
+        const prev = errorLink;
+        errorLink = { remove() { prev.remove(); mail.remove(); } };
       }
     },
   };
@@ -229,6 +235,14 @@ function issueUrl(template, fields = {}) {
   return `${REPO}/issues/new?` + q.toString();
 }
 
+// GitHub 계정이 없는 사람을 위한 이메일 신고 (메일 앱이 열리고, 보내기 전에 직접 고칠 수 있다)
+const EMAIL = 'khyoo0102@gmail.com';
+function mailUrl(subject, what = '') {
+  const body = `무슨 일이 있었나요? (버그 / 기능 요청):\n${what}\n\n` +
+    `---- 아래는 자동으로 채운 정보예요. 빼고 싶으면 지워도 돼요 ----\n사용 환경: ${environment()}\n`;
+  return `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 function environment() {
   const ua = navigator.userAgent;
   const os = /Android [\d.]+/.exec(ua)?.[0] || /iPhone OS [\d_]+/.exec(ua)?.[0]?.replace(/_/g, '.') ||
@@ -239,6 +253,7 @@ function environment() {
 
 document.getElementById('report-bug').href = issueUrl('bug_report.yml');
 document.getElementById('report-feature').href = issueUrl('feature_request.yml');
+document.getElementById('report-email').href = mailUrl('[문서 변환기] 문의');
 
 // 테스트용: 자동 테스트가 화면 없이 엔진을 부를 수 있게
 window.__app = { toPdf, fromPdf, fromHwp, makeRow };
