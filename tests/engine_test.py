@@ -100,6 +100,24 @@ with sync_playwright() as p:
         print(f"{'✓' if ok else '✗'} {name}: {pages}쪽, {len(pdf) // 1024}KB → {target} (변환 중 최대 JS 메모리 {peak // (1024 * 1024)}MB)")
         failed += 0 if ok else 1
 
+    # 보호된 문서(암호·배포용·DRM)는 변환하지 않는지: 샘플 HWP 의 FileHeader 속성 비트를 켜서 시험
+    hwp5 = next((s for s in samples if Path(s).read_bytes()[:4] == bytes.fromhex("d0cf11e0")), None)
+    if hwp5:
+        raw = bytearray(Path(hwp5).read_bytes())
+        at = raw.find(b"HWP Document File", 512)
+        for bit, label in [(1, "암호"), (2, "배포용"), (4, "DRM")]:
+            flipped = bytearray(raw)
+            flipped[at + 36 + bit // 8] |= 1 << (bit % 8)
+            tmp = out / f"protected-{bit}.hwp"
+            tmp.write_bytes(flipped)
+            current["path"] = str(tmp)
+            page.evaluate("() => { window.__lastPdf = undefined; window.__lastError = undefined; }")
+            page.evaluate("([n, f]) => window.convertCurrent(n, f)", [tmp.name, "pdf"])
+            page.wait_for_function("() => window.__lastPdf !== undefined || window.__lastError !== undefined", timeout=60_000)
+            err = page.evaluate("window.__lastError") or ""
+            ok = label in err and "변환하지 않아요" in err
+            print(f"{'✓' if ok else '✗'} {label} 문서는 변환하지 않음: {err[:60]}")
+            failed += 0 if ok else 1
     browser.close()
 
 server.shutdown()

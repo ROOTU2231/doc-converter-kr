@@ -41,8 +41,36 @@ export function initEngine() {
   return loading;
 }
 
+/**
+ * 보호된 한글 문서인지 확인한다. 보호된 문서면 그 이유를, 아니면 null 을 돌려준다.
+ * 암호·배포용·DRM 문서는 문서를 만든 사람이 건 보호 조치이므로 변환하지 않는다
+ * (저작권법 제104조의2). 공개 문서 「한글 문서 파일 형식 5.0」의 FileHeader 속성 비트를 본다.
+ *   bit 1 암호, bit 2 배포용, bit 4 DRM, bit 8 공인 인증서 암호화, bit 10 공인 인증서 DRM
+ * FileHeader 스트림(256바이트)은 압축되지 않으므로 파일 안에서 서명 문자열로 찾는다.
+ */
+export function protectedReason(bytes) {
+  const u8 = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (u8.length < 8 || u8[0] !== 0xD0 || u8[1] !== 0xCF || u8[2] !== 0x11 || u8[3] !== 0xE0) return null; // HWP 5.x 만
+  const sig = [...'HWP Document File'].map((c) => c.charCodeAt(0));
+  outer: for (let i = 512; i + 40 <= u8.length; i++) {
+    for (let k = 0; k < sig.length; k++) if (u8[i + k] !== sig[k]) continue outer;
+    const prop = u8[i + 36] | (u8[i + 37] << 8) | (u8[i + 38] << 16) | (u8[i + 39] << 24);
+    if (prop & (1 << 1)) return '암호가 걸린 문서';
+    if (prop & (1 << 2)) return '배포용 문서';
+    if (prop & ((1 << 4) | (1 << 10))) return 'DRM 으로 보호된 문서';
+    if (prop & (1 << 8)) return '인증서로 암호화된 문서';
+    return null;
+  }
+  return null;
+}
+
 /** 한글 파일 → 문서 객체 (실패하면 알기 쉬운 오류) */
 export function openHwp(bytes) {
+  const reason = protectedReason(bytes);
+  if (reason) {
+    throw new Error(`${reason}는 변환하지 않아요. 문서를 만든 사람이 건 보호 조치는 이 프로그램이 풀지 않아요. ` +
+      '변환할 권리가 있다면 문서를 만든 분께 보호가 없는 파일을 받아 주세요.');
+  }
   try {
     return new HwpDocument(bytes);
   } catch (e) {

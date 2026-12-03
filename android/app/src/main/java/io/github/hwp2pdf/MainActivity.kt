@@ -89,6 +89,7 @@ class MainActivity : Activity() {
 
         setupEngine()
         if (savedInstanceState == null) handleIncoming(intent)
+        if (!prefs().getBoolean(KEY_NOTICE_SEEN, false)) showFirstRunNotice()
     }
 
     override fun onDestroy() {
@@ -487,6 +488,27 @@ class MainActivity : Activity() {
             .show()
     }
 
+    /** 처음 실행할 때 한 번: 꼭 알아야 할 이용 안내를 짧게 보여 준다 (자세한 내용은 '이용 안내' 버튼) */
+    private fun showFirstRunNotice() {
+        val text = listOf(
+            "개인이 무료로 만든 비공식 앱이에요. 한글과컴퓨터·Microsoft 와 관계가 없어요.",
+            "파일은 휴대폰 안에서만 변환되고, 원본 파일은 바꾸지 않아요.",
+            "변환 결과는 원본과 모양이 다를 수 있어요. 중요한 문서는 꼭 직접 확인하세요. (보증 없음)",
+            "변환하고 나눠 줄 권리가 있는 문서만 변환하세요. 암호·배포용·DRM 문서는 변환하지 않아요.",
+            "공부·과제 같은 개인적·비상업적 용도로 써 주세요. (라이선스 조건이 아닌 부탁이에요)",
+        ).joinToString("\n\n") { "• $it" }
+        AlertDialog.Builder(this)
+            .setTitle("이용 전에 꼭 읽어 주세요")
+            .setMessage(text)
+            .setCancelable(false)
+            .setPositiveButton("확인했어요") { _, _ -> prefs().edit().putBoolean(KEY_NOTICE_SEEN, true).apply() }
+            .setNeutralButton("자세히") { _, _ ->
+                prefs().edit().putBoolean(KEY_NOTICE_SEEN, true).apply()
+                showNotices()
+            }
+            .show()
+    }
+
     private fun prefs() = getSharedPreferences("settings", MODE_PRIVATE)
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
@@ -494,6 +516,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_PICK = 1
         private const val KEY_FORMAT = "format"
+        private const val KEY_NOTICE_SEEN = "notice_seen_2026_12_03"   // 안내가 바뀌면 이름을 바꿔 다시 보여 준다
         private const val MIME_PDF = "application/pdf"
         private const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         private const val HOST = "appassets.androidplatform.net"
