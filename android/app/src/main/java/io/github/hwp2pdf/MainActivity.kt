@@ -47,6 +47,7 @@ class MainActivity : Activity() {
 
     private var engineReady = false
     private var bridge: Bridge? = null
+    private var safeMode = false          // 엔진이 한 번 멈춘 뒤에는 다른 그리기 방식으로
     private var pending: Uri? = null      // 엔진 준비 전에 들어온 파일
     @Volatile private var currentInput: Uri? = null
     private var currentName = ""
@@ -134,12 +135,13 @@ class MainActivity : Activity() {
             }
         }
         bridge = Bridge().also { engine.addJavascriptInterface(it, "Android") }
-        engine.loadUrl("https://$HOST/web/convert.html")
+        engine.loadUrl("https://$HOST/web/convert.html" + if (safeMode) "?safe=1" else "")
     }
 
     /** 멈춘 변환 엔진을 버리고 새로 만든다. 변환 중이었다면 쓰다 만 파일을 지우고 안내한다. */
     private fun restartEngine(crashed: Boolean) {
         val wasBusy = busy
+        val retry = if (wasBusy && !safeMode) currentInput else null
         bridge?.abort()
         bridge = null
         val old = engine
@@ -155,6 +157,15 @@ class MainActivity : Activity() {
         parent.addView(engine, index, params)
         engineReady = false
         pending = null
+        if (retry != null) {
+            // 처음 멈춘 경우: 다른 그리기 방식(안전 모드)으로 엔진을 다시 띄우고 자동으로 한 번 더 시도
+            safeMode = true
+            pending = retry
+            setStatus("변환 엔진이 멈춰서 다른 방식으로 다시 변환하는 중… $currentName")
+            setupEngine()
+            return
+        }
+        safeMode = true
         setupEngine()
         if (wasBusy) {
             onFailed(

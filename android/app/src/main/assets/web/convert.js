@@ -6,7 +6,10 @@
 // 2. hwp-pdf.js 가 PDF 로, hwp-docx.js 가 워드(DOCX)로 바꾼다.
 // 3. 완성된 파일을 조각내 앱으로 보내면 앱이 다운로드 폴더에 저장한다.
 
-import { initEngine, hwpToPdf, errText } from './hwp-pdf.js';
+import { initEngine, hwpToPdf, errText, setSafeMode } from './hwp-pdf.js';
+
+// 앱이 엔진을 다시 띄울 때 ?safe=1 을 붙이면 안전 모드로 그린다
+setSafeMode(new URLSearchParams(location.search).get('safe') === '1');
 
 export { buildPdf } from './hwp-pdf.js';
 

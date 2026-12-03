@@ -19,6 +19,10 @@ const MAX_PIXELS = 4_200_000;
 const LOW_MEMORY = typeof navigator !== 'undefined' && navigator.deviceMemory && navigator.deviceMemory <= 2;
 
 let loading = null;
+// 안전 모드: 일부 기기의 WebView 가 SVG 그림 변환 중에 멈추는 경우를 위해,
+// rhwp 자체 캔버스 렌더러로 조금 낮은 해상도로 그린다.
+let safeMode = false;
+export function setSafeMode(on) { safeMode = !!on; }
 
 /** rhwp 엔진 준비 (여러 번 불러도 한 번만 실행) */
 export function initEngine() {
@@ -81,7 +85,7 @@ export async function docToPdf(doc, { onProgress, onData } = {}) {
 export async function renderPageImage(doc, index, { scale = SCALE, type = 'image/jpeg' } = {}) {
   const svgText = doc.renderPageSvg(index);
   const { width, height } = svgSize(svgText);
-  if (LOW_MEMORY) scale = Math.min(scale, 1.5);
+  if (LOW_MEMORY || safeMode) scale = Math.min(scale, 1.5);
   scale = Math.min(scale, Math.sqrt(MAX_PIXELS / (width * height)));
 
   const canvas = document.createElement('canvas');
@@ -97,6 +101,7 @@ export async function renderPageImage(doc, index, { scale = SCALE, type = 'image
 
   let bytes;
   try {
+    if (safeMode) throw new Error('safe mode');
     const img = await loadSvg(svgText);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     bytes = await canvasBytes(canvas, type);

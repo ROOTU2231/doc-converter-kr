@@ -60,7 +60,8 @@ with sync_playwright() as p:
     logs = []
     page.on("console", lambda m: logs.append(m.text))
     page.on("pageerror", lambda e: logs.append(f"PAGE ERROR {e}"))
-    page.goto(f"{base}/web/convert.html")
+    # ENGINE_SAFE=1 이면 앱이 엔진을 다시 띄울 때의 안전 모드(?safe=1)로 시험
+    page.goto(f"{base}/web/convert.html" + ("?safe=1" if __import__("os").environ.get("ENGINE_SAFE") else ""))
     page.wait_for_function("() => window.__engineState !== undefined", timeout=60_000)
     state = page.evaluate("window.__engineState")
     if state != "ready":

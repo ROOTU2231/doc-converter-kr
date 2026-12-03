@@ -70,6 +70,11 @@ jobs:
       - name: Convert samples to PDF and Word
         run: python tests/engine_test.py android/app/src/main/assets/web engine-output samples/*
 
+      - name: Convert samples in safe mode (used after an engine crash)
+        run: python tests/engine_test.py android/app/src/main/assets/web engine-output-safe samples/*
+        env:
+          ENGINE_SAFE: "1"
+
   build:
     needs: engine-test
     runs-on: ubuntu-latest
